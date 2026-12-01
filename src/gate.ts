@@ -1,10 +1,8 @@
 import { savedKey, saveKey, savedWoken } from './save';
 
-/** Midnight on the player's device (month 11: December): from then, five pokes wake Bobo. */
+/** Midnight on the player's device (month 11: December): from then, five pokes wake Bobo, once on every device. */
 const NAPS = new Date(2026, 11, 4);
-/** From then the game opens by itself. */
-const OPENS = new Date(2026, 11, 5);
-/** keyHash() of the secret link's `?key=`: before OPENS, it opens the game on that device for good. Empty: no key works. */
+/** keyHash() of the secret link's `?key=`: it opens the game on that device for good, without the pokes. Empty: no key works. */
 const KEY: string = '15ju43u32le';
 
 /** cyrb53 (by bryc, public domain): 53 bits in base 36. */
@@ -36,7 +34,6 @@ export function gate(): Gate {
     history.replaceState(history.state, '', url);
   }
   if (opened) saveKey(KEY);
-  const now = Date.now();
-  if (opened || now >= OPENS.getTime() || (KEY !== '' && savedKey() === KEY) || savedWoken()) return 'open';
-  return now >= NAPS.getTime() ? 'napping' : 'asleep';
+  if (opened || (KEY !== '' && savedKey() === KEY) || savedWoken()) return 'open';
+  return Date.now() >= NAPS.getTime() ? 'napping' : 'asleep';
 }
