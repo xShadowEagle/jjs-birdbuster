@@ -21,6 +21,7 @@ const LOCK = [
   '...........',
 ];
 const lockColours = (p: Plumage) => ({ S: 0xd8dee8, s: 0x8a94a6, L: p.light, B: p.body, D: p.shade2, k: OUTLINE });
+const PAPER = { w: UI.text, s: 0xe0d4b4, S: 0xcfc09a, k: 0x7a6a5a };
 
 /** Layers: the first one with a colour at (x, y) wins. */
 const stack = (...fs: PixelFn[]): PixelFn => (x, y) => { for (const f of fs) { const c = f(x, y); if (c !== null) return c; } return null; };
@@ -168,6 +169,20 @@ export function makeProps(out: Img[]): void {
   ], CAT_COLOURS, OUTLINE);
   asciiImage(out, 'prop.note', [
     '................',
+    '.....w...ww.....',
+    '..w.www.wwww.w..',
+    '.wwwwwwwwwwwww..',
+    '.wkkwkkkkwkkww..',
+    '.wwwwwwwwwwSww..',
+    '.wkkkkwkkkSkkw..',
+    '.wwwwwwwwSwwww..',
+    '.wkkwkkkSkwkkw..',
+    '.wwwwwwSwwwwww..',
+    '.ssssssssssssS..',
+    '................',
+  ], PAPER, OUTLINE);
+  asciiImage(out, 'prop.card', [
+    '................',
     '.wwwwwwwwwwwS...',
     '.wkkkkkkkwkkSS..',
     '.wwwwwwwwwwwSSS.',
@@ -177,7 +192,7 @@ export function makeProps(out: Img[]): void {
     '.wwwwwwwwwwpppw.',
     '.wwwwwwwwwwwpww.',
     '................',
-  ], { w: UI.text, s: 0xe0d4b4, S: 0xcfc09a, k: 0x7a6a5a, p: 0xe8407a }, OUTLINE);
+  ], { ...PAPER, p: 0xe8407a }, OUTLINE);
   image(out, 'prop.picnic', 52, 16, picnic(), OUTLINE);
   for (const r of RIVAL_IDS) asciiImage(out, `prop.lock.${r}`, LOCK, lockColours(PLUMAGE[r]), OUTLINE);
 

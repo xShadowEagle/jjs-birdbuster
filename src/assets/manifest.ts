@@ -21,6 +21,7 @@ export const IMAGES = {
   'enemy.fae_spark': 'enemies/fae_spark.png',
 
   'prop.note': 'props/note.png',
+  'prop.card': 'props/card.png',
   'prop.picnic': 'props/picnic.png',
   'prop.nest': 'props/nest.png',
   'prop.cat_feather': 'props/cat_feather.png',

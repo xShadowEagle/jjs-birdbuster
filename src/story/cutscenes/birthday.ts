@@ -17,7 +17,7 @@ export const birthday: CutsceneDef = {
     { id: 'flo', texture: 'char.flo', anim: 'flo_idle', x: BIRD_X - 14, y: GROUND_Y - 14, hidden: true },
     { id: 'rider', texture: 'char.bird_pair', anim: 'pair_run', x: -30 },
     { id: 'cat', texture: 'char.cat', anim: 'cat_fly', x: 440, y: 40, flip: true, depth: 3 },
-    { id: 'card', texture: 'prop.note', x: 428, y: 36, depth: 4 },
+    { id: 'card', texture: 'prop.card', x: 428, y: 36, depth: 4 },
   ],
   beats: [
     { move: 'rider', x: BIRD_X, ms: 1800, anim: 'pair_run', then: 'pair_idle', ease: 'Quad.out' },
@@ -35,7 +35,7 @@ export const birthday: CutsceneDef = {
     { sound: 'land' },
     { face: 'flo', left: true },
     { wait: 500 },
-    { say: 'flo', text: 'birthday.wait' },
+    { say: 'flo', text: 'birthday.leftOff' },
     { emote: 'jj', icon: 'question' },
     { wait: 400 },
     { sound: 'whoosh' },
