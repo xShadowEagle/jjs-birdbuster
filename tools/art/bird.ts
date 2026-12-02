@@ -27,8 +27,8 @@ export interface Frame {
 export type P = [number, number];
 /** [degrees up from straight back, length] each, back to front */
 type Feathers = [number, number][];
-/** heel and ankle: from the hip */
-interface Leg { heel: P; ankle: P; planted: boolean }
+/** heel and ankle: from the hip; toes: their tips from the ankle, if not the usual ones */
+interface Leg { heel: P; ankle: P; planted: boolean; toes?: P[] }
 
 type Layer = (px: number, py: number) => Px;
 const none: Layer = () => null;
@@ -202,13 +202,13 @@ const CROUCH: [Leg, Leg][] = [
 function birdLeg(f: Frame, C: Plumage, cx: number, cy: number, near: boolean): Layer {
   const { pose, phase, legs } = f, { slide, cleave, dash, brood, show, strike } = poseFlags(f);
   if (brood) return none;
-  const { heel, ankle, planted } = legs ? legs[near ? 0 : 1] : pose === 'run' ? RUN[(phase + (near ? 0 : 3)) % 6]
+  const { heel, ankle, planted, toes: spread } = legs ? legs[near ? 0 : 1] : pose === 'run' ? RUN[(phase + (near ? 0 : 3)) % 6]
     : slide ? CROUCH[phase ? 1 : 0][near ? 0 : 1]
     : pose === 'jump' ? TUCK : pose === 'glide' || dash || show ? TRAIL : strike || cleave ? BRACE[near ? 0 : 1] : STAND;
   const hipX = cx + (near ? 2 : -2), hipY = cy + (slide ? 3 : 4) + (near ? 0 : -0.5);
   const kx = hipX + heel[0], ky = hipY + heel[1], ax = hipX + ankle[0], ay = hipY + ankle[1];
   const dark = near ? C.leg : C.legDark;
-  const toes = planted ? [[4, 0.9], [2.6, 1.3], [-2, 0.9]] : [[2, 2.6], [0.4, 3], [-2.2, 1.4]];
+  const toes = spread ?? (planted ? [[4, 0.9], [2.6, 1.3], [-2, 0.9]] : [[2, 2.6], [0.4, 3], [-2.2, 1.4]]);
   return (px, py) => {
     if (segDist(px, py, hipX, hipY, kx, ky) < 1.35) return near && px > (hipX + kx) / 2 ? C.legLight : dark;
     if (segDist(px, py, kx, ky, ax, ay) < 0.75) return dark;
@@ -486,8 +486,17 @@ const TEAL_SHOW: Frame[] = [
 ];
 
 const GROAN: Omit<Frame, 'bob'> = { pose: 'idle', phase: 0, squint: true, open: true, crest: 'low', head: [0.5, 2.5] };
-const bent = (dy: number): [Leg, Leg] => [{ heel: [-3, 4], ankle: [0.5, dy], planted: true }, { heel: [-3.5, 4], ankle: [-0.5, dy], planted: true }];
+const bent = (dy: number, heelY = 4): [Leg, Leg] => [{ heel: [-3, heelY], ankle: [0.5, dy], planted: true }, { heel: [-3.5, heelY], ankle: [-0.5, dy], planted: true }];
 const GROANS: Frame[] = [{ ...GROAN, bob: 3, legs: bent(7) }, { ...GROAN, bob: 2, legs: bent(8) }];
+
+/** the soles to the front */
+const KICK_TOES: P[] = [[2.4, -1.6], [3, 0], [2.2, 1.5]];
+/** The frame order is ANIMS' grey_crouch, grey_kick (the manifest). */
+const GREY_KICK: Frame[] = [
+  { ...SHOW, bob: 3, tilt: -4, head: [0.5, 2], crest: 'up', tail: 4, legs: bent(7, 3) },
+  { ...SHOW, bob: -5, tilt: -22, head: [-3.5, 1.5], crest: 'swept', open: true, tail: -10, wing: [[-50, 10], [-36, 12], [-22, 13], [-8, 12]], far: [[-30, 10], [-18, 12], [-6, 13], [6, 12]],
+    legs: [{ heel: [5, 0.5], ankle: [12, -0.5], planted: false, toes: KICK_TOES }, { heel: [4.5, 2.5], ankle: [11, 2.5], planted: false, toes: KICK_TOES }] },
+];
 /** The frame order is PAIR_FRAMES (the manifest). */
 const PAIR: Frame[] = [...FRAMES.slice(BIRD_FRAMES.idle[0], BIRD_FRAMES.run[1] + 1), ...GROANS];
 
@@ -579,6 +588,7 @@ export function makeBird(out: Img[]): void {
     birdSheet(out, `char.rival_${r}_brood`, PLUMAGE[r], BROOD);
     image(out, `portrait.${r}`, 24, 24, birdPortrait(PLUMAGE[r]), OUTLINE);
   }
+  birdSheet(out, 'char.rival_grey_kick', PLUMAGE.grey, GREY_KICK);
   birdSheet(out, 'char.boss_teal_show', PLUMAGE.teal, TEAL_SHOW);
   birdSheet(out, 'char.boss_lime_show', PLUMAGE.lime, LIME_SHOW);
   birdSheet(out, 'char.boss_lime_dazed', PLUMAGE.lime, LIME_DAZED);

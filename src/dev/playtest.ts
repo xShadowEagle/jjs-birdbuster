@@ -112,7 +112,7 @@ export async function holdCutscene(game: Phaser.Game, id: CutsceneId, stop: (bea
     if (!cs.sys.isActive()) return 'the cutscene ended first';
     for (; seen < cs.beatIndex && found < 0; seen++) if (stop(beats[seen + 1])) found = seen + 1;   // beats that started, even instant ones
     if (found >= 0 && !cs.typing) {
-      s.frames(extra);
+      for (let k = 0; k < extra; k++) { s.frames(1); await settle(); }
       s.draw();
       return JSON.stringify(beats[found]);
     }

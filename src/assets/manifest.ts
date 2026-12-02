@@ -163,6 +163,7 @@ export const SHEETS = {
   'char.boss_lime_dazed': { file: 'characters/boss_lime_dazed.png', ...BOSS_SIZE },
   ...keyed(TEAL_PLUCKED.flatMap(n => [['', n], ['show_', n]] as const), ([show, n]) =>
     [`char.boss_teal_${show}plucked_${n}`, { file: `characters/boss_teal_${show}plucked_${n}.png`, ...BOSS_SIZE }]),
+  'char.rival_grey_kick': { file: 'characters/rival_grey_kick.png', ...BIRD_SIZE },
   'char.rival_teal_plucked': { file: 'characters/rival_teal_plucked.png', ...BIRD_SIZE },
   'char.rival_teal_plucked_brood': { file: 'characters/rival_teal_plucked_brood.png', ...BIRD_SIZE },
   'char.jj': { file: 'characters/jj.png', w: 22, h: 34 },
@@ -205,6 +206,8 @@ export const ANIMS = {
   ...keyed(RIVAL_IDS, r => [`${r}_brood`, f(`char.rival_${r}_brood`, 0, 1, 2)]),
   ...keyed(['glide', 'idle', 'hurt'] as const, p => [`teal_plucked_${p}`, pose('char.rival_teal_plucked', p)]),
   teal_plucked_brood: f('char.rival_teal_plucked_brood', 0, 1, 2),
+  grey_crouch: f('char.rival_grey_kick', 0, 0, 1, false),
+  grey_kick: f('char.rival_grey_kick', 1, 1, 1, false),
   ...keyed(RIVAL_IDS.flatMap(r => (['glide', 'dash', 'run'] as const).map(p => [r, p] as const)), ([r, p]) => [`boss_${r}_${p}`, pose(`char.boss_${r}`, p)]),
   // only the workbench plays these three: the game holds their frames itself
   boss_teal_throw: f('char.boss_teal_show', 0, 2, 5),
