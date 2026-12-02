@@ -16,11 +16,14 @@ import { saveBeaten } from '../save';
 import { keepAwake } from '../wake';
 import { onPress } from '../controls';
 import { freezeWhileBlocked } from '../orientation';
+import { Button } from '../ui/Button';
 
 const ROLL_SPEED = 20;
+/** times as fast while held */
+const HELD_SPEED = 4;
 const HOLD_MS = 2500;
 const WRAP_W = 240;
-const QUIET_MS = 400;     // else the press that opened it ends it
+const SPEED_KEYS = ['SPACE', 'ENTER'] as const;
 const CAST_TEXT_X = GAME_W / 2 - 26, TEXT_GAP = 8, SPRITE_GAP = 3, ROW_GAP = 8;
 
 export default class Credits extends Phaser.Scene {
@@ -29,11 +32,27 @@ export default class Credits extends Phaser.Scene {
   private roll!: Phaser.GameObjects.Container;
   private rollH = 0;
   private rollY = 0;
+  /** the roll's y under the cast: the skip button comes once that's on screen */
+  private castEnd = 0;
+  private skip?: Button;
+  private stopped = false;
+  /** pointers pressed here and still down */
+  private readonly pointers = new Set<number>();
+  private speedKeys: Phaser.Input.Keyboard.Key[] = [];
 
   constructor() { super(SCENES.Credits); }
 
+  readonly dev = {
+    rollY: () => this.rollY,
+    castShown: () => this.castShown(),
+    skips: () => this.skip !== undefined,
+  };
+
   init({ step }: StepData): void {
     this.step = step;
+    this.skip = undefined;
+    this.stopped = false;
+    this.pointers.clear();
   }
 
   create(): void {
@@ -68,6 +87,7 @@ export default class Credits extends Phaser.Scene {
       parts.push(...sprites, label(this, CAST_TEXT_X, ty, t(m.name)), label(this, CAST_TEXT_X, ty + LINE_H, t(m.role), { color: UI.dim }));
       y += h;
     }
+    this.castEnd = y;
     for (const s of CREDITS) {
       y += LINE_H * 2;
       line(t(s.heading), { color: UI.gold });
@@ -80,10 +100,22 @@ export default class Credits extends Phaser.Scene {
     this.rollY = GAME_H;
     this.roll.setY(this.rollY);
 
-    // not a time.now kept from create(): it's stale until the first update
-    const press = () => { if (this.time.now - this.time.startTime >= QUIET_MS) this.end(); };
-    this.input.on(Phaser.Input.Events.POINTER_UP, press);
-    onPress(this, ['SPACE', 'ENTER', 'ESC'], press);
+    // only a press that starts here counts, so not the one that opened the credits; one at the end goes on.
+    // One on the skip button is its own.
+    let pressedAtEnd = false;
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (over.length) return;
+      this.pointers.add(p.id);
+      pressedAtEnd = this.stopped;
+    });
+    const lift = (p: Phaser.Input.Pointer) => { this.pointers.delete(p.id); if (pressedAtEnd) this.end(); };
+    this.input.on(Phaser.Input.Events.POINTER_UP, lift);
+    this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, lift);
+    // Phaser's keys, not keydown and keyup: it lets go of them when the window loses focus
+    this.speedKeys = SPEED_KEYS.map(k => this.input.keyboard!.addKey(k));
+    onPress(this, [...SPEED_KEYS], () => { if (this.stopped) this.end(); });
+    onPress(this, ['ESC'], () => { if (this.skip) this.end(); });
+    if (this.step < 0) this.showSkip();
     freezeWhileBlocked(this);
     fadeIn(this);
   }
@@ -93,10 +125,27 @@ export default class Credits extends Phaser.Scene {
     this.backdrop.pan(dt, MENU_PAN / 2);
     const stop = GAME_H / 2 - this.rollH + LINE_H;
     if (this.rollY > stop) {
-      this.rollY = Math.max(stop, this.rollY - ROLL_SPEED * dt);
+      this.rollY = Math.max(stop, this.rollY - ROLL_SPEED * (this.held() ? HELD_SPEED : 1) * dt);
       this.roll.setY(Math.round(this.rollY));
-      if (this.rollY === stop) this.time.delayedCall(HOLD_MS, () => this.end());
+      if (!this.skip && this.castShown()) this.showSkip();
+      if (this.rollY === stop) {
+        this.stopped = true;
+        this.time.delayedCall(HOLD_MS, () => this.end());
+      }
     }
+  }
+
+  private castShown(): boolean {
+    return this.rollY + this.castEnd <= GAME_H;
+  }
+
+  private held(): boolean {
+    return this.pointers.size > 0 || this.speedKeys.some(k => k.isDown);
+  }
+
+  private showSkip(): void {
+    this.skip = new Button(this, 0, 12, t('cutscene.skip'), () => this.end()).toRight(6).setDepth(110).setAlpha(0);
+    this.tweens.add({ targets: this.skip, alpha: 1, duration: 300 });
   }
 
   private drawn(sp: Phaser.GameObjects.Sprite): { left: number; top: number; right: number; bottom: number } {

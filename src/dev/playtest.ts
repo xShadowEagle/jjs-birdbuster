@@ -5,6 +5,7 @@ import { SCENES } from '../scenes/keys';
 import { LevelEvent, type LivesEvent } from '../events';
 import type Level from '../scenes/Level';
 import type Cutscene from '../scenes/Cutscene';
+import type Credits from '../scenes/Credits';
 import { language } from '../language';
 import { EN } from '../texts/en';
 import type { CutsceneId } from '../story/cutscenes';
@@ -307,6 +308,7 @@ export function runChecks(game: Phaser.Game, resumeAt: number): Check[] {
       for (let guard = 0; guard < FLOW.length + 2; guard++) {
         const step = scene.step;
         seen.push(step);
+        if (FLOW[step].kind === 'credits') s.frames(60 * 60, () => (scene as Credits).dev.skips());
         if (FLOW[step].kind !== 'level') keyDown(scene, 'ESC');
         else { const l = scene as Level; tap(l); l.dev.clear(); s.frames(60); tap(l); }
         const next = step + 1 < FLOW.length ? sceneOf(FLOW[step + 1]) : SCENES.Title;
@@ -346,6 +348,28 @@ export function runChecks(game: Phaser.Game, resumeAt: number): Check[] {
       const back = s.frames(60, () => title.sys.isActive() && !credits.sys.isActive()) < 60;
       return [asked && started && hidden && rolled && back,
         `language asked: ${asked}, story started (${language()}): ${started}, credits hidden before: ${hidden}, then: ${rolled}, back to the title: ${back}`];
+    });
+    check('the credits: a tap goes on rolling, holding rolls 4x as fast (not on the skip button), skip once the whole cast is on screen', () => {
+      const c = s.start(FLOW.length - 1) as Credits;
+      const pointer = (down: boolean, over: object[] = []) => c.input.emit(down ? 'pointerdown' : 'pointerup', { id: 7 }, over);
+      const rolled = (frames: number) => { const y = c.dev.rollY(); s.frames(frames); return y - c.dev.rollY(); };
+      const skipsAtFirst = c.dev.skips();
+      pointer(true); s.frames(1); pointer(false); s.frames(30);
+      const afterTap = c.sys.isActive();
+      const slow = rolled(60);
+      pointer(true);
+      const fast = rolled(60);
+      let early = false;
+      s.frames(60 * 60, () => { if (c.dev.skips() && !c.dev.castShown()) early = true; return c.dev.skips(); });
+      pointer(false);
+      const skips = c.dev.skips() && !early;
+      pointer(true, [c]);
+      const onButton = rolled(60);
+      pointer(false, [c]);
+      keyDown(c, 'ESC');
+      const back = s.frames(60, () => game.scene.isActive(SCENES.Title)) < 60;
+      return [!skipsAtFirst && afterTap && Math.abs(fast / slow - 4) < 0.2 && Math.abs(onButton - slow) < 1 && skips && back,
+        `skip at first: ${skipsAtFirst}, rolling after a tap: ${afterTap}, a second: ${slow.toFixed(0)} px, held: ${fast.toFixed(0)} px, held on the button: ${onButton.toFixed(0)} px; skip once the cast is on screen: ${skips}, Esc to the title: ${back}`];
     });
     check('a reload: the title goes on where the story was; a new game forgets it, and so does its end', () => {
       const title = game.scene.getScene(SCENES.Title), lang = game.scene.getScene(SCENES.Language);
