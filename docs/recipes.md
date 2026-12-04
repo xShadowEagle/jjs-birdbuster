@@ -5,9 +5,9 @@ The usual additions, step by step; how the parts work is in docs/stack.md. The t
 ## Level
 1. Write its blocks in `src/track/<biome>.ts`: an optional intro block and a list. The format is explained at the top of `meadow.ts`.
 2. Add an entry to `LEVELS` (`src/levels.ts`); its type, `LevelDef`, says what it needs.
-3. Add a step to `FLOW` (`src/story/flow.ts`), usually after a cutscene that introduces the level.
+3. Add a step to its chapter in `CHAPTERS` (`src/story/flow.ts`), usually after a cutscene that introduces the level.
 
-The development sidebar and the play-tests reach a level through its `FLOW` step, and the bot only knows the moves and enemies that exist today.
+The development sidebar and the play-tests reach a level through its step, and the bot only knows the moves and enemies that exist today.
 
 ## Block
 Add a `Block` with a `tier` to the level's list, following docs/levels.md, section Blocks. The format and how far the bird reaches are explained at the top of `src/track/meadow.ts`. `npm run check:blocks` checks the rest and says what's wrong.
@@ -43,9 +43,13 @@ Add a `BossSpec` to the level's `bosses`; the bosses are fought one after anothe
 
 ## Cutscene
 1. Write a script in `src/story/cutscenes/`: a stage, actors and beats, with shared pieces in `beats.ts`. To look at a moment, run `playtest.cutscene(id, stop)` and take a screenshot.
-2. Register it in `CUTSCENES` (`cutscenes/index.ts`), and add a step to `FLOW`.
+2. Register it in `CUTSCENES` (`cutscenes/index.ts`), and add a step to its chapter in `CHAPTERS`.
 3. For a new character, add it to `src/story/characters.ts` with a portrait. If its head isn't at the sprite's top center, or two share a sprite like JJ on the bird, add it to `HEADS`.
 4. For a new kind of beat, extend the `Beat` union and `Cutscene.play()`.
+
+## Chapter
+1. Add a list to `CHAPTERS` (`src/story/flow.ts`): its cutscenes and levels, in order. It gets its own place in the save.
+2. Give it a button on the title (`src/scenes/Title.ts`), like the Christmas one, with its text in `src/texts/en.ts`.
 
 ## Move
 A move touches several places, with no single table:

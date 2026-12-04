@@ -6,7 +6,7 @@ import { UI } from '../ui/colors';
 import { fadeIn, leave } from './fade';
 import { playMusic } from '../audio/music';
 import { musicAt } from '../story/music';
-import { playStep, type StepData } from '../story/flow';
+import { playNext, type StepData } from '../story/flow';
 import { SCENES } from './keys';
 import Backdrop, { MENU_PAN } from '../world/Backdrop';
 import { BIOMES } from '../world/biomes';
@@ -167,6 +167,6 @@ export default class Credits extends Phaser.Scene {
   }
 
   private end(): void {
-    leave(this, () => (this.step < 0 ? this.scene.start(SCENES.Title) : playStep(this, this.step + 1)), { ms: 300 });
+    leave(this, () => (this.step < 0 ? this.scene.start(SCENES.Title) : playNext(this, this.step)), { ms: 300 });
   }
 }

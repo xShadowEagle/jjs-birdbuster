@@ -14,6 +14,7 @@ export const DE: Record<TextKey, string> = {
 
   'title.credits': 'credits',
   'title.continue': 'weiter',
+  'title.christmas': 'weihnachten',
   'title.newGame': 'neues spiel',
   'language.heading': 'sprache',
 

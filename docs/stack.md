@@ -48,8 +48,10 @@ Everything before the game is plain HTML and CSS in `index.html`, driven by `src
 - **Head:** The page's head holds the icons, the link's preview and `noindex`, and its pictures are `PAGE_IMAGES`, baked by `tools/art/page.ts`. WhatsApp shows only the preview's middle square, so the title and Bobo stay inside it.
 
 ## Scenes & Story
-`Boot` loads the images, the font and the animations; then come `Title`, `Language`, the story, and `Title` again.
-- **Flow:** The story is `FLOW` (`src/story/flow.ts`): cutscenes and levels, then the credits. A flow scene gets `{ step }` in `init()` and calls `playStep(this, step + 1)` when it's done. The save keeps the step, so a reload goes on from there.
+`Boot` loads the images, the font and the animations. Then comes `Title`, with `Language` before it on a device's first visit. The title starts a chapter, and every chapter ends back on the title.
+- **Title:** Its big button continues the birthday story, or starts it when there's nothing to continue. The language button (top right) goes to `Language` and back. The credits button (bottom right) comes once the story has been played through, and the Christmas button (bottom left) once that chapter has steps.
+- **Chapters:** The story comes in chapters, `CHAPTERS` (`src/story/flow.ts`), each a list of cutscenes and levels. Their steps are numbered in one row, `FLOW`. A flow scene gets `{ step }` in `init()` and calls `playNext(this, step)` when it's done, which goes on to the next step, or back to the title at its chapter's end.
+- **Places:** Each chapter keeps its own step in the save, so a reload goes on from there, and `playChapter()` starts a chapter at it. The step is forgotten when the chapter starts over or ends.
 - **Cutscenes:** A cutscene is data (`src/story/cutscene.ts`), played by the `Cutscene` scene. A speech bubble sits above its speaker, and `HEADS` says where a head is when it isn't the sprite's top center.
 - **Credits:** They roll by themselves, and holding a press rolls them `HELD_SPEED` times as fast. The skip button comes once the whole cast is on screen, or at once when the title opened them.
 - **HUD:** A level runs with the HUD scene on top. The Level talks to it through `emitLevel()` (`src/events.ts`), and the HUD answers through `pauseRun()`, `resumeRun()` and `quitToTitle()`. A level pauses on the HUD's button, P or Esc, a hidden tab, a lost focus and the rotate overlay, and the press that resumes is swallowed.
@@ -100,12 +102,12 @@ Music and sound effects both play through Phaser's sound manager, so mute, volum
 - **Settings:** `src/audio/settings.ts` keeps mute itself, since Phaser's `sound.mute` reads wrong while the AudioContext is suspended.
 
 ## Save
-`src/save.ts` keeps the settings, the story's step (a level starts over), whether the story has been played through and whether Bobo was poked awake. It's guarded, so the game works without storage.
+`src/save.ts` keeps the settings, each chapter's step (a level starts over), whether the story has been played through and whether Bobo was poked awake. It's guarded, so the game works without storage.
 
 ## Testing
 `npm run check` runs `tsc`, then the checkers in `tools/`: the blocks' rules and the reach of placed items (simulated with the game's constants), the manifest against the files, and the texts against the code and the translations, bubble fit included.
 - **Play-Tests:** `src/dev/playtest.ts` runs in development builds, from the sidebar or the console. It takes the game off the browser's frame loop, steps it at 60 fps as fast as it computes, and hands it back at the same story step. While it steps, `Date.now()` follows the stepped clock, since tweens run on it.
   - `playtest.levels()`: A bot (`autopilot`) clears every level and says what cost each heart.
-  - `playtest.checks()`: It goes through a level's states, the whole story, a reload, and 20 restarts without anything piling up.
+  - `playtest.checks()`: It goes through a level's states, every chapter, the title, a reload, and 20 restarts without anything piling up.
   - `playtest.cutscene(id, stop)` and `playtest.level(id, stop)`: They play up to a moment and hold it for a screenshot, until `playtest.release()`.
 - **On a Phone:** `npm run dev` listens on the LAN, so open the address it prints. `npm run preview` does the same for the build.

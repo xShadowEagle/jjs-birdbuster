@@ -13,6 +13,7 @@ export const EN = {
 
   'title.credits': 'credits',
   'title.continue': 'continue',
+  'title.christmas': 'christmas',
   'title.newGame': 'new game',
   'language.heading': 'language',
 

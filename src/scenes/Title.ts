@@ -9,14 +9,14 @@ import { sfx } from '../audio/sfx';
 import { isSoundMuted, toggleMute } from '../audio/settings';
 import { expectMusic, playMusic } from '../audio/music';
 import { musicAt } from '../story/music';
-import { FLOW, continueAt, playStep, type StepData } from '../story/flow';
+import { FLOW, chapterSteps, continueAt, firstStep, playChapter, playStep, type ChapterId, type StepData } from '../story/flow';
 import { LEVELS } from '../levels';
 import { enterLandscape } from '../orientation';
 import { tex } from '../assets/keys';
 import { SCENES } from './keys';
 import Backdrop from '../world/Backdrop';
 import { BIOMES, type BiomeId } from '../world/biomes';
-import { t } from '../language';
+import { language, languageName, t } from '../language';
 import { savedBeaten } from '../save';
 import { keepAwake } from '../wake';
 import { onPress, onTapAway } from '../controls';
@@ -57,20 +57,28 @@ export default class Title extends Phaser.Scene {
     onTap(icon, toggle);
     onPress(this, ['M'], toggle);
 
+    new Button(this, 0, 12, languageName(language()), () => this.go(SCENES.Language, false)).toRight(24);
+    onPress(this, ['L'], () => this.go(SCENES.Language));
+
     if (savedBeaten()) {
       new Button(this, 0, 0, t('title.credits'), () => this.go(SCENES.Credits, false)).toBottomRight(6);
       onPress(this, ['C'], () => this.go(SCENES.Credits));
     }
-
-    const at = continueAt();
-    expectMusic(musicAt(Math.max(at, 0)));
-    if (at >= 0) {
-      new Button(this, GAME_W / 2, CONTINUE_Y, t('title.continue'), () => this.go(at, false), { scale: 2, minWidth: 124 });
-      new Button(this, GAME_W / 2, CONTINUE_Y + 28, t('title.newGame'), () => this.go(SCENES.Language, false));
-      onPress(this, ['N'], () => this.go(SCENES.Language));
+    if (chapterSteps('christmas').length) {
+      new Button(this, 0, 0, t('title.christmas'), () => this.go('christmas', false)).toBottomLeft(6);
+      onPress(this, ['X'], () => this.go('christmas'));
     }
 
-    const start = () => this.go(at >= 0 ? at : SCENES.Language);
+    const at = continueAt('birthday'), first = firstStep('birthday');
+    expectMusic(musicAt(Math.max(at, first)));
+    const big = { scale: 2, minWidth: 124 };
+    if (at >= 0) {
+      new Button(this, GAME_W / 2, CONTINUE_Y, t('title.continue'), () => this.go('birthday', false), big);
+      new Button(this, GAME_W / 2, CONTINUE_Y + 28, t('title.newGame'), () => this.go(first, false));
+      onPress(this, ['N'], () => this.go(first));
+    } else new Button(this, GAME_W / 2, CONTINUE_Y, t('title.newGame'), () => this.go('birthday', false), big);
+
+    const start = () => this.go('birthday');
     onTapAway(this, start);
     onPress(this, ['SPACE', 'ENTER'], start);
     fadeIn(this);
@@ -91,12 +99,15 @@ export default class Title extends Phaser.Scene {
     });
   }
 
-  private go(to: typeof SCENES.Language | typeof SCENES.Credits | number, click = true): void {
+  /** A step, a chapter (from its save's place), or a scene. */
+  private go(to: number | ChapterId | typeof SCENES.Language | typeof SCENES.Credits, click = true): void {
     const left = leave(this, () => {
       if (typeof to === 'number') playStep(this, to);
+      else if (to === SCENES.Language) this.scene.start(to, { fromTitle: true });
       // step -1, or Phaser would keep a story run's step
-      else this.scene.start(to, to === SCENES.Credits ? { step: -1 } satisfies StepData : undefined);
+      else if (to === SCENES.Credits) this.scene.start(to, { step: -1 } satisfies StepData);
+      else playChapter(this, to);
     }, { click });
-    if (left && to !== SCENES.Credits) void enterLandscape();
+    if (left && to !== SCENES.Credits && to !== SCENES.Language) void enterLandscape();
   }
 }

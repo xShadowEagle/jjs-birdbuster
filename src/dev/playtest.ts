@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { FLOW, continueAt, restartAt, sceneOf, stepOf, type FlowScene } from '../story/flow';
+import { CHAPTER_IDS, FLOW, chapterSteps, continueAt, firstStep, restartAt, sceneOf, stepOf, type FlowScene } from '../story/flow';
 import { LEVELS, type LevelId } from '../levels';
 import { SCENES } from '../scenes/keys';
 import { LevelEvent, type LivesEvent } from '../events';
@@ -22,7 +22,7 @@ import type Enemy from '../entities/enemies/Enemy';
 import { BIRD_BOX } from '../constants';
 import { Wall } from '../entities/enemies/Barrier';
 import { isSoundMuted, setSoundMuted } from '../audio/settings';
-import { saveBeaten, saveStepId, savedBeaten, savedStepId } from '../save';
+import { SAVE_KEY, saveBeaten, saveStepId, savedBeaten, savedStepId } from '../save';
 import { overlaps } from '../geom';
 
 const FRAME_MS = 1000 / 60;
@@ -36,7 +36,7 @@ class Stepper {
   private readonly realDateNow = Date.now;
   private readonly wasRunning: boolean;
   private readonly wasMuted = isSoundMuted();
-  private readonly wasAt = savedStepId();
+  private readonly wasAt = CHAPTER_IDS.map(c => [c, savedStepId(c)] as const);
   private readonly wasBeaten = savedBeaten();
 
   constructor(readonly game: Phaser.Game) {
@@ -86,7 +86,7 @@ class Stepper {
     Date.now = this.realDateNow;
     setSoundMuted(this.wasMuted, false);
     restartAt(this.game, index);
-    saveStepId(this.wasAt);
+    for (const [c, id] of this.wasAt) saveStepId(c, id);
     saveBeaten(this.wasBeaten);
     this.game.loop.resetDelta();
     if (this.wasRunning) this.game.loop.wake();
@@ -302,38 +302,51 @@ export function runChecks(game: Phaser.Game, resumeAt: number): Check[] {
       const c = game.scene.getScene(SCENES.Cutscene) as Cutscene;
       return [running && c.sys.isActive() && c.step === l.step + 1, `running after the clear: ${running}, then: ${c.sys.isActive() ? `cutscene step ${c.step}` : 'no cutscene'}`];
     });
-    check('the whole story: title -> every step -> title', () => {
-      const seen: number[] = [];
-      let scene = s.start(0);
-      for (let guard = 0; guard < FLOW.length + 2; guard++) {
-        const step = scene.step;
-        seen.push(step);
-        if (FLOW[step].kind === 'credits') s.frames(60 * 60, () => (scene as Credits).dev.skips());
-        if (FLOW[step].kind !== 'level') keyDown(scene, 'ESC');
-        else { const l = scene as Level; tap(l); l.dev.clear(); s.frames(60); tap(l); }
-        const next = step + 1 < FLOW.length ? sceneOf(FLOW[step + 1]) : SCENES.Title;
-        const target = game.scene.getScene<FlowScene>(next);
-        s.frames(60 * 5, () => target.sys.isActive() && (next === SCENES.Title || target.step === step + 1));
-        if (next === SCENES.Title) break;
-        scene = target;
-        s.frames(30);
+    check('every chapter: its first step -> every step -> the title', () => {
+      const runs: string[] = [];
+      let ok = true;
+      for (const c of CHAPTER_IDS.filter(c => chapterSteps(c).length)) {
+        const first = firstStep(c), last = first + chapterSteps(c).length - 1, seen: number[] = [];
+        let scene = s.start(first);
+        for (let guard = 0; guard < FLOW.length + 2; guard++) {
+          const step = scene.step;
+          seen.push(step);
+          if (FLOW[step].kind === 'credits') s.frames(60 * 60, () => (scene as Credits).dev.skips());
+          if (FLOW[step].kind !== 'level') keyDown(scene, 'ESC');
+          else { const l = scene as Level; tap(l); l.dev.clear(); s.frames(60); tap(l); }
+          const next = step < last ? sceneOf(FLOW[step + 1]) : SCENES.Title;
+          const target = game.scene.getScene<FlowScene>(next);
+          s.frames(60 * 5, () => target.sys.isActive() && (next === SCENES.Title || target.step === step + 1));
+          if (next === SCENES.Title) break;
+          scene = target;
+          s.frames(30);
+        }
+        const all = seen.length === last - first + 1 && seen.every((v, i) => v === first + i);
+        const title = game.scene.isActive(SCENES.Title);
+        ok &&= all && title;
+        runs.push(`${c}: steps ${seen.join(' ')} of ${first}-${last}, then ${title ? 'the title' : 'no title'}`);
       }
-      const all = seen.length === FLOW.length && seen.every((v, i) => v === i);
-      const title = game.scene.isActive(SCENES.Title);
-      return [all && title, `steps ${seen.join(' ')} of 0-${FLOW.length - 1}, then ${title ? 'the title' : 'no title'}`];
+      return [ok, runs.join('; ')];
     });
-    check('the title: a press asks for the language, which starts the story; the credits, once played through, go back', () => {
-      saveStepId(undefined);
+    check('the title: L asks the language and comes back (Esc or a pick), a press starts the story; the credits, once played through, go back', () => {
+      saveStepId('birthday', undefined);
       s.frames(1);
       restartAt(game, -1);
       const title = game.scene.getScene(SCENES.Title), lang = game.scene.getScene(SCENES.Language), credits = game.scene.getScene(SCENES.Credits);
       s.frames(30, () => title.sys.isActive());
+      const toLanguageAndBack = (key: KeyName) => {
+        keyDown(title, 'L');
+        const asked = s.frames(60, () => lang.sys.isActive()) < 60;
+        s.frames(15);
+        keyDown(lang, key);
+        const back = s.frames(60, () => title.sys.isActive()) < 60;
+        s.frames(15);
+        return asked && back;
+      };
+      const escaped = toLanguageAndBack('ESC'), picked = toLanguageAndBack('ENTER');
       keyDown(title, 'ENTER');
-      const asked = s.frames(60, () => lang.sys.isActive()) < 60;
-      s.frames(15);
-      keyDown(lang, 'ENTER');
       const intro = game.scene.getScene(SCENES.Cutscene) as Cutscene;
-      const started = s.frames(60, () => intro.sys.isActive() && intro.step === 0) < 60;
+      const started = s.frames(60, () => intro.sys.isActive() && intro.step === firstStep('birthday')) < 60;
       const creditsOn = (beaten: boolean) => {
         saveBeaten(beaten);
         restartAt(game, -1);
@@ -346,11 +359,11 @@ export function runChecks(game: Phaser.Game, resumeAt: number): Check[] {
       s.frames(30);
       keyDown(credits, 'ESC');
       const back = s.frames(60, () => title.sys.isActive() && !credits.sys.isActive()) < 60;
-      return [asked && started && hidden && rolled && back,
-        `language asked: ${asked}, story started (${language()}): ${started}, credits hidden before: ${hidden}, then: ${rolled}, back to the title: ${back}`];
+      return [escaped && picked && started && hidden && rolled && back,
+        `the language and back, by Esc: ${escaped}, by a pick: ${picked}; story started (${language()}): ${started}, credits hidden before: ${hidden}, then: ${rolled}, back to the title: ${back}`];
     });
     check('the credits: a tap goes on rolling, holding rolls 4x as fast (not on the skip button), skip once the whole cast is on screen', () => {
-      const c = s.start(FLOW.length - 1) as Credits;
+      const c = s.start(FLOW.findIndex(e => e.kind === 'credits')) as Credits;
       const pointer = (down: boolean, over: object[] = []) => c.input.emit(down ? 'pointerdown' : 'pointerup', { id: 7 }, over);
       const rolled = (frames: number) => { const y = c.dev.rollY(); s.frames(frames); return y - c.dev.rollY(); };
       const skipsAtFirst = c.dev.skips();
@@ -371,30 +384,36 @@ export function runChecks(game: Phaser.Game, resumeAt: number): Check[] {
       return [!skipsAtFirst && afterTap && Math.abs(fast / slow - 4) < 0.2 && Math.abs(onButton - slow) < 1 && skips && back,
         `skip at first: ${skipsAtFirst}, rolling after a tap: ${afterTap}, a second: ${slow.toFixed(0)} px, held: ${fast.toFixed(0)} px, held on the button: ${onButton.toFixed(0)} px; skip once the cast is on screen: ${skips}, Esc to the title: ${back}`];
     });
-    check('a reload: the title goes on where the story was; a new game forgets it, and so does its end', () => {
-      const title = game.scene.getScene(SCENES.Title), lang = game.scene.getScene(SCENES.Language);
+    check('a reload: the title goes on where the story was; a new game starts over and forgets it, and so does its end', () => {
+      const title = game.scene.getScene(SCENES.Title);
       const toTitle = () => { s.frames(1); restartAt(game, -1); s.frames(30, () => title.sys.isActive()); s.frames(15); };
       const at = stepOf('l2');
       s.start(at);
-      const kept = continueAt();
+      const kept = continueAt('birthday');
       toTitle();
       keyDown(title, 'ENTER');
       const level = game.scene.getScene(SCENES.Level) as Level;
-      const on = s.frames(60, () => level.sys.isActive() && level.step === at) < 60 && !lang.sys.isActive();
+      const on = s.frames(60, () => level.sys.isActive() && level.step === at) < 60;
       toTitle();
       keyDown(title, 'N');
-      const asked = s.frames(60, () => lang.sys.isActive()) < 60;
-      s.frames(15);
-      const still = continueAt();
-      keyDown(lang, 'ENTER');
       const intro = game.scene.getScene(SCENES.Cutscene) as Cutscene;
-      s.frames(60, () => intro.sys.isActive() && intro.step === 0);
-      const anew = continueAt();
+      const anew = s.frames(60, () => intro.sys.isActive() && intro.step === firstStep('birthday')) < 60 && continueAt('birthday') < 0;
       s.start(at);
-      s.start(FLOW.length - 1);
-      const ended = continueAt();
-      return [kept === at && on && asked && still === at && anew < 0 && ended < 0,
-        `kept: step ${kept} (of ${at}), the title goes on there: ${on}; new game asks the language: ${asked} (still kept: ${still === at}), forgotten once it starts: ${anew < 0}, and at the credits: ${ended < 0}`];
+      s.start(FLOW.findIndex(e => e.kind === 'credits'));
+      const ended = continueAt('birthday');
+      return [kept === at && on && anew && ended < 0,
+        `kept: step ${kept} (of ${at}), the title goes on there: ${on}; a new game starts over and forgets it: ${anew}, and so does the end: ${ended < 0}`];
+    });
+    check('an old save (one place, from before chapters) goes on in the birthday story', () => {
+      const was = localStorage.getItem(SAVE_KEY);
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ muted: false, volume: 0.5, beaten: false, place: 'l3' }));
+      const at = continueAt('birthday');
+      saveBeaten(false);
+      const rewritten = (JSON.parse(localStorage.getItem(SAVE_KEY) ?? '{}') as { place?: string; places?: Record<string, string> });
+      if (was === null) localStorage.removeItem(SAVE_KEY);
+      else localStorage.setItem(SAVE_KEY, was);
+      return [at === stepOf('l3') && rewritten.place === undefined && rewritten.places?.birthday === 'l3',
+        `goes on at step ${at} (l3 is ${stepOf('l3')}), saved again as ${JSON.stringify(rewritten)}`];
     });
     check('20 restarts: no listeners, textures or sounds pile up', () => {
       const l = s.startLevel('l3');

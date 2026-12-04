@@ -19,7 +19,7 @@ import { sfx } from '../audio/sfx';
 import { LEVELS, type LevelDef, type LevelId } from '../levels';
 import { GameEvent, LevelEvent, emitLevel, until, type SayEvent } from '../events';
 import type { RunLine } from '../story/characters';
-import { playStep, type StepData } from '../story/flow';
+import { playNext, playStep, type StepData } from '../story/flow';
 import { BIOMES } from '../world/biomes';
 import { SCENES } from './keys';
 import { keepAwake } from '../wake';
@@ -219,7 +219,7 @@ export default class Level extends Phaser.Scene {
   }
 
   private continueStory(): void {
-    leave(this, () => playStep(this, this.step + 1));
+    leave(this, () => playNext(this, this.step));
   }
 
   restartStage(): void {

@@ -1,6 +1,6 @@
 import { EN } from '../texts/en';
 import type Phaser from 'phaser';
-import { FLOW, restartAt, type FlowScene } from '../story/flow';
+import { CHAPTER_IDS, FLOW, chapterSteps, firstStep, restartAt, type FlowScene } from '../story/flow';
 import { LEVELS, type LevelId } from '../levels';
 import { LIME_PARTS, type LimePart } from '../entities/enemies/Lime';
 import { SCENES } from '../scenes/keys';
@@ -145,9 +145,14 @@ export function initDevSidebar(g: Phaser.Game): void {
 
   const jump = section('Jump');
   button(jump, 'Title', () => restartAt(game, -1), true);
-  const stepButtons = FLOW.map((s, i) => {
-    const name = s.kind === 'level' ? `${idName(s.id)} · ${EN[LEVELS[s.id].name]}` : s.kind === 'cutscene' ? `Cutscene · ${idName(s.id)}` : 'Credits';
-    return button(jump, `${String(i).padStart(2)} ${name}`, () => restartAt(game, i), true);
+  const chapters = CHAPTER_IDS.filter(c => chapterSteps(c).length);
+  const stepButtons = chapters.flatMap(c => {
+    const box = chapters.length > 1 ? section(idName(c)) : jump;
+    return chapterSteps(c).map((s, k) => {
+      const i = firstStep(c) + k;
+      const name = s.kind === 'level' ? `${idName(s.id)} · ${EN[LEVELS[s.id].name]}` : s.kind === 'cutscene' ? `Cutscene · ${idName(s.id)}` : 'Credits';
+      return button(box, `${String(i).padStart(2)} ${name}`, () => restartAt(game, i), true);
+    });
   });
 
   const bossStep = FLOW.findIndex(s => s.kind === 'level' && LEVELS[s.id].bosses), bossEntry = FLOW[bossStep];

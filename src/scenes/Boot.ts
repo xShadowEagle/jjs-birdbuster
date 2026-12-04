@@ -5,6 +5,7 @@ import { preloadMusic } from '../audio/music';
 import { storyMusic } from '../story/music';
 import { cutWall } from '../entities/enemies/breaks';
 import { SCENES } from './keys';
+import { savedLanguage } from '../save';
 
 export default class Boot extends Phaser.Scene {
   constructor() { super(SCENES.Boot); }
@@ -32,6 +33,6 @@ export default class Boot extends Phaser.Scene {
       });
     }
     document.getElementById('loading')?.remove();
-    this.scene.start(SCENES.Title);
+    this.scene.start(savedLanguage() ? SCENES.Title : SCENES.Language);
   }
 }

@@ -47,6 +47,10 @@ export class Button extends Phaser.GameObjects.Container {
     return this.toRight(margin).setY(GAME_H - margin - Math.ceil(this.bh / 2));
   }
 
+  toBottomLeft(margin: number): this {
+    return this.setPosition(margin + Math.ceil(this.bw / 2), GAME_H - margin - Math.ceil(this.bh / 2));
+  }
+
   toRight(margin: number): this {
     return this.setX(GAME_W - margin - Math.ceil(this.bw / 2));
   }

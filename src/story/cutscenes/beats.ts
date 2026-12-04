@@ -1,7 +1,7 @@
 import { GROUND_Y } from '../../constants';
 import { LEVELS, type LevelId } from '../../levels';
 import { RIVAL_IDS } from '../../rivals';
-import { FLOW } from '../flow';
+import { levelNumber } from '../flow';
 import type { ActorSpec, Beat } from '../cutscene';
 
 export const RIDER: ActorSpec = { id: 'rider', texture: 'char.bird', anim: 'run', x: -30 };
@@ -12,7 +12,7 @@ export const riderOut: Beat = { move: 'rider', x: 470, ms: 1300, anim: 'run', ea
 
 export const levelCard = (id: LevelId): Beat => ({
   caption: 'cutscene.level',
-  vars: { n: FLOW.filter(s => s.kind === 'level').findIndex(s => s.id === id) + 1 },
+  vars: { n: levelNumber(id) },
   sub: LEVELS[id].name,
 });
 

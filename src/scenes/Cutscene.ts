@@ -17,7 +17,7 @@ import { CUTSCENES, type CutsceneId } from '../story/cutscenes';
 import { HEADS, type Beat, type CutsceneDef, type Emote } from '../story/cutscene';
 import type { CharacterId } from '../story/characters';
 import type { TextureKey } from '../assets/manifest';
-import { playStep, type StepData } from '../story/flow';
+import { playNext, type StepData } from '../story/flow';
 import { t } from '../language';
 import { freezeWhileBlocked } from '../orientation';
 import { tex } from '../assets/keys';
@@ -247,6 +247,6 @@ export default class Cutscene extends Phaser.Scene {
     if (this.ended) return;
     this.ended = true;
     this.bubble.hide();
-    leave(this, () => playStep(this, this.step + 1), { ms: 250 });
+    leave(this, () => playNext(this, this.step), { ms: 250 });
   }
 }
