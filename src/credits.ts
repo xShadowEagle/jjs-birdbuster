@@ -8,7 +8,7 @@ export const CAST: CastMember[] = [
   { name: 'name.bird', role: 'credits.cast.bird', sprites: [{ texture: 'char.bird_solo', anim: 'solo_idle' }] },
   { name: 'name.flo', role: 'credits.cast.flo', sprites: [{ texture: 'char.flo', anim: 'flo_idle' }] },
   { name: 'name.cat', role: 'credits.cast.cat', sprites: [{ texture: 'char.cat', anim: 'cat_sit' }] },
-  { name: 'name.grey', role: 'credits.cast.grey', sprites: [{ texture: 'char.rival_grey', anim: 'grey_idle' }] },
+  { name: 'name.gray', role: 'credits.cast.gray', sprites: [{ texture: 'char.rival_gray', anim: 'gray_idle' }] },
   { name: 'name.teal', role: 'credits.cast.teal', sprites: [{ texture: 'char.rival_teal', anim: 'teal_idle' }] },
   { name: 'name.lime', role: 'credits.cast.lime', sprites: [{ texture: 'char.rival_lime_brood', anim: 'lime_brood' }] },
   {

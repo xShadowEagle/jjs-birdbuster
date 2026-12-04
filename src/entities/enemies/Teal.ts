@@ -27,7 +27,7 @@ const THROW = { sx: 290, y: 118, bob: 3, descendMs: 500, flourishMs: 650, bowMs:
 const SHOW = { tuck: 0, back: 1, fling: 2, bow: 3, up: 4 };
 const WING_TIP = { dx: -27, dy: 2 };
 const SPARKLE = { color: 0xbff6ee, ms: 380 };
-const MOULT = { n: 6, out: 26, fall: 34, ms: 900 };
+const MOLT = { n: 6, out: 26, fall: 34, ms: 900 };
 /** times the glinting feather's speed, each time she bats it back */
 const SPEED_UP = 1.3;
 
@@ -155,17 +155,17 @@ export default class Teal extends Boss<TealPhase, TealMove> {
     f.gone = true;
     this.glint = undefined;
     this.takeHit('feather', nextAttackId(), a);
-    this.moult();
+    this.molt();
     emitBoss(this, TealEvent.Struck);
   }
 
-  private moult(): void {
-    this.loseFeathers(MOULT.n, TINT.feather, (f, turn) => {
-      const x = f.x + Math.cos(turn) * MOULT.out, y = f.y + Math.sin(turn) * MOULT.out * 0.6;
-      this.scene.tweens.add({ targets: f, x, y, duration: MOULT.ms * 0.25, ease: 'Quad.out' });
+  private molt(): void {
+    this.loseFeathers(MOLT.n, TINT.feather, (f, turn) => {
+      const x = f.x + Math.cos(turn) * MOLT.out, y = f.y + Math.sin(turn) * MOLT.out * 0.6;
+      this.scene.tweens.add({ targets: f, x, y, duration: MOLT.ms * 0.25, ease: 'Quad.out' });
       this.scene.tweens.add({
-        targets: f, y: y + MOULT.fall, x: x + Phaser.Math.Between(-8, 8), angle: f.angle + Phaser.Math.Between(-90, 90), alpha: 0,
-        delay: MOULT.ms * 0.25, duration: MOULT.ms * 0.75, ease: 'Sine.inOut', onComplete: () => f.destroy(),
+        targets: f, y: y + MOLT.fall, x: x + Phaser.Math.Between(-8, 8), angle: f.angle + Phaser.Math.Between(-90, 90), alpha: 0,
+        delay: MOLT.ms * 0.25, duration: MOLT.ms * 0.75, ease: 'Sine.inOut', onComplete: () => f.destroy(),
       });
     });
   }

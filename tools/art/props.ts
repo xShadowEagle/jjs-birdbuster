@@ -1,7 +1,7 @@
 import { ascii, type Img, type PixelFn } from './lib/pixels.ts';
 import { bayer, ell, fluffy, noise, segDist, turned } from './lib/shapes.ts';
 import { asciiImage, image, sheet } from './lib/assets.ts';
-import { CAT_COLOURS, JJ, OUTLINE, PLUMAGE, type Plumage } from './palette.ts';
+import { CAT_COLORS, JJ, OUTLINE, PLUMAGE, type Plumage } from './palette.ts';
 import { UI } from '../../src/ui/colors.ts';
 import { RIVAL_IDS } from '../../src/rivals.ts';
 import type { Emote } from '../../src/story/cutscene.ts';
@@ -20,10 +20,10 @@ const LOCK = [
   '.DDDDDDDDD.',
   '...........',
 ];
-const lockColours = (p: Plumage) => ({ S: 0xd8dee8, s: 0x8a94a6, L: p.light, B: p.body, D: p.shade2, k: OUTLINE });
+const lockColors = (p: Plumage) => ({ S: 0xd8dee8, s: 0x8a94a6, L: p.light, B: p.body, D: p.shade2, k: OUTLINE });
 const PAPER = { w: UI.text, s: 0xe0d4b4, S: 0xcfc09a, k: 0x7a6a5a };
 
-/** Layers: the first one with a colour at (x, y) wins. */
+/** Layers: the first one with a color at (x, y) wins. */
 const stack = (...fs: PixelFn[]): PixelFn => (x, y) => { for (const f of fs) { const c = f(x, y); if (c !== null) return c; } return null; };
 const at = (fn: PixelFn, dx: number, dy: number): PixelFn => (x, y) => fn(x - dx, y - dy);
 
@@ -115,10 +115,10 @@ function nest(): PixelFn {
   const PLUME = {
     lime: { hi: PLUMAGE.lime.shine, body: PLUMAGE.lime.body, shade: PLUMAGE.lime.shade },
     teal: { hi: PLUMAGE.teal.shine, body: PLUMAGE.teal.body, shade: PLUMAGE.teal.shade },
-    grey: { hi: PLUMAGE.grey.shine, body: PLUMAGE.grey.light, shade: PLUMAGE.grey.shade },
+    gray: { hi: PLUMAGE.gray.shine, body: PLUMAGE.gray.light, shade: PLUMAGE.gray.shade },
   };
   /** [base x, y, lean (degrees, clockwise), length, whose] */
-  const FEATHERS: [number, number, number, number, keyof typeof PLUME][] = [[20, TOP + 12, -50, 9, 'lime'], [45, TOP + 12, 50, 9, 'teal'], [70, TOP + 12, -50, 9, 'grey']];
+  const FEATHERS: [number, number, number, number, keyof typeof PLUME][] = [[20, TOP + 12, -50, 9, 'lime'], [45, TOP + 12, 50, 9, 'teal'], [70, TOP + 12, -50, 9, 'gray']];
   const POKES: [number, number, number, number][] = [
     [8, TOP + 2, 3, TOP - 2], [30, TOP, 28, TOP - 3], [62, TOP, 65, TOP - 3], [83, TOP + 2, 88, TOP - 1],
     [2, TOP + 6, -2, TOP + 3], [88, TOP + 7, 91, TOP + 5], [48, TOP, 50, TOP - 4], [20, TOP + 1, 16, TOP - 2], [70, TOP + 15, 75, TOP + 18],
@@ -166,7 +166,7 @@ export function makeProps(out: Img[]): void {
     '..Ff.....',
     '.F.......',
     'F........',
-  ], CAT_COLOURS, OUTLINE);
+  ], CAT_COLORS, OUTLINE);
   asciiImage(out, 'prop.note', [
     '................',
     '.....w...ww.....',
@@ -194,7 +194,7 @@ export function makeProps(out: Img[]): void {
     '................',
   ], { ...PAPER, p: 0xe8407a }, OUTLINE);
   image(out, 'prop.picnic', 52, 16, picnic(), OUTLINE);
-  for (const r of RIVAL_IDS) asciiImage(out, `prop.lock.${r}`, LOCK, lockColours(PLUMAGE[r]), OUTLINE);
+  for (const r of RIVAL_IDS) asciiImage(out, `prop.lock.${r}`, LOCK, lockColors(PLUMAGE[r]), OUTLINE);
 
   emote(out, 'exclaim', ['..#..', '..#..', '..#..', '..#..', '.....', '..#..'], 0xe03a4a);
   emote(out, 'question', ['.###.', '#...#', '...#.', '..#..', '.....', '..#..'], 0x3a7ad8);

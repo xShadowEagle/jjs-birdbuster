@@ -13,7 +13,7 @@ type Sound = { [K in keyof typeof sfx]: (typeof sfx)[K] extends () => void ? K :
 
 const BIRD_HEAD = { x: 8, top: 37 }, BROOD_HEAD = { x: 6, top: 25 };
 
-/** Heads that aren't at their sprite's top centre: from the actor's feet, facing right, on the idle frame. */
+/** Heads that aren't at their sprite's top center: from the actor's feet, facing right, on the idle frame. */
 export const HEADS: Partial<Record<TextureKey, Partial<Record<CharacterId, { x: number; top: number }>>>> = {
   'char.bird': { jj: { x: -5, top: 38 }, bird: BIRD_HEAD },
   'char.bird_solo': { bird: BIRD_HEAD },
@@ -37,7 +37,7 @@ export interface ActorSpec {
   scale?: number;
   thread?: boolean;
   tint?: number;
-  /** turns about its centre; (x, y) still its feet */
+  /** turns about its center; (x, y) still its feet */
   rolls?: boolean;
 }
 

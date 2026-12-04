@@ -49,7 +49,7 @@ const DEFS = {
     name: 'level.boss', biome: 'nest', music: 'boss', rainbowMusic: 'rainbow', lives: 3,
     verbs: { slide: true, cleave: true, dash: true }, blocks: NEST,
     bosses: [
-      { rival: 'grey', hp: 3, swoopSpeed: 240, hoverMs: 1600 },
+      { rival: 'gray', hp: 3, swoopSpeed: 240, hoverMs: 1600 },
       { rival: 'teal', hp: 4, swoopSpeed: 280, hoverMs: 1300 },
       { rival: 'lime', hp: 5, swoopSpeed: 320, hoverMs: 1000 },
     ],

@@ -488,21 +488,21 @@ function nest(out: Img[]): void {
 
 function sunset(out: Img[]): void {
   // sky: top to bottom; mountains: body, lit, highlight; trees: darkest to lightest;
-  // ground: the colour it's warmed towards, how far, how much darker
+  // ground: the color it's warmed toward, how far, how much darker
   const look = {
     sky: [0x2a2a6a, 0x5a3a8a, 0xa8509a, 0xe8708a, 0xffa080], sun: [0xfff0e0, 0xffc0a0, 0xff9070], cloud: [0x4a3a7a, 0x9a5a9a, 0xffa0a0],
     mountains: [0x3a2a6a, 0x5a3a7a, 0x9a5a8a], trees: [0x1e1a3a, 0x2a2a4a, 0x3a4a4a, 0x5a6a4a, 0xa87a6a],
     ground: { tint: 0x8a5a7a, k: 0.35, dim: 0.78 },
   };
-  // the pack's colours, as `look` lists theirs
+  // the pack's colors, as `look` lists theirs
   const MOUNTAINS = [0x024aca, 0x0a89ff, 0x5ba8ff], TREES = [0x005280, 0x0a98ac, 0x20b562, 0x58d332, 0x8cd612];
-  const repaint = (key: ImageKey, from: ImageKey, colour: (c: number) => number | undefined) => {
+  const repaint = (key: ImageKey, from: ImageKey, color: (c: number) => number | undefined) => {
     const src = pixelsOf(out, from);
     return image(out, key, src.w, src.h, (x, y) => {
       const c = src.px[y * src.w + x];
       if (c === null) return null;
-      const to = colour(c);
-      if (to === undefined) throw new Error(`${from}: no sunset colour for ${c.toString(16)}`);
+      const to = color(c);
+      if (to === undefined) throw new Error(`${from}: no sunset color for ${c.toString(16)}`);
       return to;
     });
   };

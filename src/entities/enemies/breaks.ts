@@ -25,7 +25,7 @@ function piece(scene: Phaser.Scene, target: Phaser.GameObjects.Sprite, r: Box, o
 }
 
 interface Throw { vx: number; vy: number; g?: number; spin?: number; ms: number; delay?: number; fade?: number; floor?: number }
-/** `spin`: degrees/s; `floor`: its centre's lowest y; it fades over the last `fade` of its `ms`. */
+/** `spin`: degrees/s; `floor`: its center's lowest y; it fades over the last `fade` of its `ms`. */
 function fling(scene: Phaser.Scene, img: Phaser.GameObjects.Image, { vx, vy, g = 0, spin = 0, ms, delay = 0, fade = 0.4, floor }: Throw): void {
   const x0 = img.x, y0 = img.y, a0 = img.angle;
   let landed: number | undefined;                         // s

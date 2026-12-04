@@ -35,7 +35,7 @@ export function start(audio?: AudioContext): void {
   function fit(): void {
     const zoom = fitZoom(box.clientWidth, box.clientHeight, window.devicePixelRatio || 1, maxLossHere());
     if (Math.abs(game.scale.zoom - zoom) > 1e-6) game.scale.setZoom(zoom);
-    else game.scale.refresh();                                             // same size: centre it in the new box
+    else game.scale.refresh();                                             // same size: center it in the new box
   }
   // The box, not just the window: after fullscreen a phone's address bar slides back in, and the resize event can come before it has.
   new ResizeObserver(fit).observe(box);

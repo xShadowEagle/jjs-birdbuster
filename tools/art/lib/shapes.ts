@@ -1,4 +1,4 @@
-// All coordinates are pixel centres (x + 0.5, y + 0.5) unless noted. Pitfall: with a fractional centre,
+// All coordinates are pixel centers (x + 0.5, y + 0.5) unless noted. Pitfall: with a fractional center,
 // compare pixel columns with Math.floor on both sides: `Math.floor(px) === 10.5` is never true.
 
 export const ell = (x: number, y: number, cx: number, cy: number, rx: number, ry: number, k = 1) =>

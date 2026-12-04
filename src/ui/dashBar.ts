@@ -22,7 +22,7 @@ export function drawDashBar(g: Phaser.GameObjects.Graphics, x: number, y: number
   }
 }
 
-/** The whole word in one colour: Phaser draws per-letter tints all in the last letter's. */
+/** The whole word in one color: Phaser draws per-letter tints all in the last letter's. */
 export function tintDashLabel(label: Label, charged: boolean, now: number): void {
   label.setTint(charged ? RAINBOW[Math.floor(flow(now) / 3) % RAINBOW.length] : UI.gold);
 }

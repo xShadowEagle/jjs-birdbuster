@@ -5,10 +5,10 @@ import { FLO_IN_NEST, RIDER, riderIn } from './beats';
 
 const RIDER_X = 84;
 const COCONUT_SIZE = 13, ROW_RISE = 10;
-const GREY_X = 134, TEAL_X = 180, LIME_X = 225;
-const GREY_DAZED_X = 158, TEAL_DAZED_X = 204;
+const GRAY_X = 134, TEAL_X = 180, LIME_X = 225;
+const GRAY_DAZED_X = 158, TEAL_DAZED_X = 204;
 const EGGS: { x: number; y: number }[] = [
-  ...[-0.5, 0.5].map(i => ({ x: GREY_X + i * COCONUT_SIZE, y: GROUND_Y })),
+  ...[-0.5, 0.5].map(i => ({ x: GRAY_X + i * COCONUT_SIZE, y: GROUND_Y })),
   ...[-0.5, 0.5].map(i => ({ x: TEAL_X + i * COCONUT_SIZE, y: GROUND_Y })),
   ...[-1, 0, 1].map(i => ({ x: LIME_X + i * COCONUT_SIZE, y: GROUND_Y })),
   ...[-0.5, 0.5].map(i => ({ x: LIME_X + i * COCONUT_SIZE, y: GROUND_Y - ROW_RISE })),
@@ -35,7 +35,7 @@ const hop = (id: string, from: number, x: number, y: number, glide: AnimKey, bro
 const actors: ActorSpec[] = [
   ...FLO_IN_NEST,
   ...EGGS.map((_, i): ActorSpec => ({ id: `egg${i}`, texture: 'enemy.archid_coconut', x: FROM_X, hidden: true, depth: 5, rolls: true })),
-  { id: 'grey', texture: 'char.rival_grey', anim: 'grey_hurt', x: GREY_DAZED_X, flip: true, depth: 6 },
+  { id: 'gray', texture: 'char.rival_gray', anim: 'gray_hurt', x: GRAY_DAZED_X, flip: true, depth: 6 },
   { id: 'teal', texture: 'char.rival_teal_plucked', anim: 'teal_plucked_hurt', x: TEAL_DAZED_X, flip: true, depth: 6 },
   { id: 'lime', texture: 'char.rival_lime', anim: 'lime_hurt', x: 356, flip: true, depth: 6 },
   { id: 'feather', texture: 'prop.cat_feather', x: 124, y: -2, depth: 7 },
@@ -57,8 +57,8 @@ export const ending: CutsceneDef = {
     { wait: 150 },
     { play: 'teal', anim: 'teal_plucked_idle' },
     { emote: 'teal', icon: 'exclaim' },
-    { play: 'grey', anim: 'grey_idle' },
-    { emote: 'grey', icon: 'exclaim' },
+    { play: 'gray', anim: 'gray_idle' },
+    { emote: 'gray', icon: 'exclaim' },
     { wait: 500 },
     { say: 'lime', text: 'ending.eggs' },
     { move: 'lime', x: 300, y: GROUND_Y - 64, ms: 380, ease: 'Quad.out', anim: 'lime_glide' },
@@ -66,8 +66,8 @@ export const ending: CutsceneDef = {
     { sound: 'land' },
     { emote: 'lime', icon: 'heart' },
     { wait: 500 },
-    { say: 'grey', text: 'intro.eggIsEgg' },
-    ...hop('grey', GREY_DAZED_X, GREY_X, PAIR_SIT, 'grey_glide', 'grey_brood'),
+    { say: 'gray', text: 'intro.eggIsEgg' },
+    ...hop('gray', GRAY_DAZED_X, GRAY_X, PAIR_SIT, 'gray_glide', 'gray_brood'),
     { say: 'teal', text: 'ending.look' },
     ...hop('teal', TEAL_DAZED_X, TEAL_X, PAIR_SIT, 'teal_plucked_glide', 'teal_plucked_brood'),
     { wait: 400 },

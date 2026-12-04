@@ -36,7 +36,7 @@ const KEY = [
   '............D.D..',
   '.................',
 ];
-const keyColours = (p: Plumage) => ({ L: p.light, B: p.body, s: p.shade, D: p.shade2, r: p.eye, w: 0xffffff, k: p.beak, K: p.beakDark });
+const keyColors = (p: Plumage) => ({ L: p.light, B: p.body, s: p.shade, D: p.shade2, r: p.eye, w: 0xffffff, k: p.beak, K: p.beakDark });
 
 export function makeItems(out: Img[]): void {
   image(out, 'item.feather', 16, 16, feather, FEATHER.outline);
@@ -84,11 +84,11 @@ export function makeItems(out: Img[]): void {
     '.....ddd.....',
     '.............',
   ], COCONUT, OUTLINE);
-  for (const r of RIVAL_IDS) asciiImage(out, `item.key.${r}`, KEY, keyColours(PLUMAGE[r]), OUTLINE);
+  for (const r of RIVAL_IDS) asciiImage(out, `item.key.${r}`, KEY, keyColors(PLUMAGE[r]), OUTLINE);
 }
 
 const GLOW_D = 30;
-/** [reach (0 the centre to 1 the edge), opacity] */
+/** [reach (0 the center to 1 the edge), opacity] */
 const GLOW_RINGS = [[0.35, 0.9], [0.65, 0.45], [1, 0.198]];
 const glow: PixelFn = (x, y) => {
   const r = GLOW_D / 2, d = Math.hypot(x + 0.5 - r, y + 0.5 - r) / r;

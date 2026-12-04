@@ -23,7 +23,7 @@ Blocks are ASCII in `src/track/<biome>.ts`; to add one, follow docs/recipes.md, 
 
 ## Boss Stage (The Nest)
 The three rivals come one after another (`BossFight`), each a `Boss` (`src/entities/enemies/Boss.ts`) twice the bird's size. A boss hovers ahead, blinks white, then swoops at head height, so the bird slides under it, and each has moves of its own on top. Beaten, a boss tumbles off, and once the last one has, the stage is cleared; there's no goal item, and the boss bar shows the progress.
-- **Grey** (`Grey.ts`): Movement. Grey is open to a hit only while stuck after a pound.
+- **Gray** (`Gray.ts`): Movement. Gray is open to a hit only while stuck after a pound.
 - **Teal** (`Teal.ts`): Attacks. Only her own feathers, cleaved back, hurt her, and her volleys ramp with the hits she takes (`VOLLEYS`).
 - **Lime** (`Lime.ts`): The dash, in three parts, which the development sidebar can start each of (Lime-P1, -P2, -P3). P2 hands the bird the rainbow powers (`Rainbow`), and in P3 only those hurt her.
-- **Touch Hint:** Until a boss is first hurt, the touch button that answers it wears a blinking gold ring while the boss is open (`Boss.openTo`): attack while Grey is stuck and while Teal throws a volley (until its last feather is down), and dash while Lime charges in P1. There's no ring on a keyboard, and a restart shows it again.
+- **Touch Hint:** Until a boss is first hurt, the touch button that answers it wears a blinking gold ring while the boss is open (`Boss.openTo`): attack while Gray is stuck and while Teal throws a volley (until its last feather is down), and dash while Lime charges in P1. There's no ring on a keyboard, and a restart shows it again.

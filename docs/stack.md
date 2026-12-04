@@ -22,9 +22,10 @@ src/
   audio/         Settings, sound effects and music
   dev/           Development builds only: the sidebar and the play-tests
 public/assets/   Every PNG, a folder per key group; music/; page/ for the page's pictures
-public/licenses.txt  The licence texts, shipped as is
+public/licenses.txt  The license texts, shipped as is
 tools/           The checkers (section Testing), the Texts view's server end, and art/ with the art generators
 workbench/       The workbench (workbench/README.md); drafts/ is git-ignored
+docs/            The documents; writing.md says how they and the code's comments are written
 vite.config.ts   The development server: its port, the texts endpoint and the workbench's address
 .github/workflows/pages.yml  Builds a version tag that matches package.json and puts it on GitHub Pages
 ```
@@ -49,7 +50,7 @@ Everything before the game is plain HTML and CSS in `index.html`, driven by `src
 ## Scenes & Story
 `Boot` loads the images, the font and the animations; then come `Title`, `Language`, the story, and `Title` again.
 - **Flow:** The story is `FLOW` (`src/story/flow.ts`): cutscenes and levels, then the credits. A flow scene gets `{ step }` in `init()` and calls `playStep(this, step + 1)` when it's done. The save keeps the step, so a reload goes on from there.
-- **Cutscenes:** A cutscene is data (`src/story/cutscene.ts`), played by the `Cutscene` scene. A speech bubble sits above its speaker, and `HEADS` says where a head is when it isn't the sprite's top centre.
+- **Cutscenes:** A cutscene is data (`src/story/cutscene.ts`), played by the `Cutscene` scene. A speech bubble sits above its speaker, and `HEADS` says where a head is when it isn't the sprite's top center.
 - **Credits:** They roll by themselves, and holding a press rolls them `HELD_SPEED` times as fast. The skip button comes once the whole cast is on screen, or at once when the title opened them.
 - **HUD:** A level runs with the HUD scene on top. The Level talks to it through `emitLevel()` (`src/events.ts`), and the HUD answers through `pauseRun()`, `resumeRun()` and `quitToTitle()`. A level pauses on the HUD's button, P or Esc, a hidden tab, a lost focus and the rotate overlay, and the press that resumes is swallowed.
 
@@ -70,7 +71,7 @@ Everything before the game is plain HTML and CSS in `index.html`, driven by `src
 ## Track, Enemies, Items
 A level (`LEVELS`) is an intro block, then its blocks tier by tier (docs/levels.md). The Track turns each block's ASCII into ground, pits, planks, items, decor and enemies, by the rules in `SYMBOLS` (`src/track/symbols.ts`, kept Phaser-free for the checker). A symbol the Track doesn't handle doesn't compile.
 - **Enemies:** They are sprites on scripted paths with a hitbox but no physics body, spawned by symbol (`ENEMY_SYMBOLS`) and stepped once they're near the screen. They move by the time physics stepped (`stepped`). Webs and walls (`Barrier`) are enemies too.
-- **Bosses:** They follow the camera, so they're always stepped and never dropped. `Boss.ts` is the shared part, and Grey, Teal and Lime extend it. For Lime's last part the bird gets the rainbow powers (`Rainbow`): a charged button's attack becomes the rainbow's.
+- **Bosses:** They follow the camera, so they're always stepped and never dropped. `Boss.ts` is the shared part, and Gray, Teal and Lime extend it. For Lime's last part the bird gets the rainbow powers (`Rainbow`): a charged button's attack becomes the rainbow's.
 - **Feedback:** Bosses send their sounds and effects to the Level as events (`bossEvents.ts`), and `feedback.ts` plays them and the bird's, for the Level and the workbench alike.
 - **Items:** `Pickups` places the items (`ITEMS`) that blocks hold and drops the ones enemies carry. A set of pieces, like the keys, always looks like the next missing piece. A boss stage has no goal item: `BossFight` reports its last boss beaten.
 
@@ -95,7 +96,7 @@ Every text is a key in `src/texts/en.ts`, with German in `de.ts`, and code shows
 ## Audio
 Music and sound effects both play through Phaser's sound manager, so mute, volume and the mobile audio unlock apply to both.
 - **Music:** `playMusic` plays one looping track at a time, crossfaded across scenes. All tracks are fetched behind the title (about 10 MB), but a track is decoded only while it plays or is up next (`expectMusic`): all twelve decoded would take about 350 MB, too much for a phone.
-- **Sound Effects:** A small Web Audio synthesiser (`src/audio/sfx.ts`) plays each one as a list of tones (`TONES`), which the workbench can draw.
+- **Sound Effects:** A small Web Audio synthesizer (`src/audio/sfx.ts`) plays each one as a list of tones (`TONES`), which the workbench can draw.
 - **Settings:** `src/audio/settings.ts` keeps mute itself, since Phaser's `sound.mute` reads wrong while the AudioContext is suspended.
 
 ## Save

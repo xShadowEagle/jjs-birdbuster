@@ -16,7 +16,7 @@ export const FLO = {
   jacket: 0x5a3c2a, jacketShade: 0x43291c, lapel: 0x77503a, lapelShade: 0x2c1c12,
   jeans: 0x3a5a9a, jeansDark: 0x2c4678, shoe: 0xe8e8e8, sole: 0xa0a0aa,
 };
-export const FLO_COLOURS: Record<string, number> = {
+export const FLO_COLORS: Record<string, number> = {
   k: FLO.stubble, s: FLO.skin, n: FLO.skinDark, r: FLO.brow, b: FLO.beard, l: FLO.beardLight, e: FLO.eye, w: 0xffffff,
   m: FLO.mouth, t: FLO.tee, c: FLO.collar, j: FLO.jacket, J: FLO.jacketShade, q: FLO.lapel, Q: FLO.lapelShade,
   u: FLO.jeans, U: FLO.jeansDark, o: FLO.shoe, x: FLO.sole,
@@ -33,21 +33,21 @@ export interface Plumage {
 const LEGS = { legLight: 0x7a5f2e, leg: 0x5f481e, legDark: 0x41301c, claw: 0xdcdcd2 };
 export const PLUMAGE = {
   yellow: { shine: 0xfffff0, light: 0xf8f08a, body: 0xf4e05a, shade: 0xe6c63c, shade2: 0xcfa62a, beak: 0xffc21e, beakDark: 0xd8930c, eye: 0x4a64e6, eyeDark: 0x26348c, ...LEGS },
-  grey: { shine: 0xf6f6fa, light: 0xdcdce4, body: 0xbcbcc8, shade: 0x9c9cac, shade2: 0x7e7e90, beak: 0xe8b04a, beakDark: 0xb87e24, eye: 0xd8323a, eyeDark: 0x7a1420, ...LEGS },
+  gray: { shine: 0xf6f6fa, light: 0xdcdce4, body: 0xbcbcc8, shade: 0x9c9cac, shade2: 0x7e7e90, beak: 0xe8b04a, beakDark: 0xb87e24, eye: 0xd8323a, eyeDark: 0x7a1420, ...LEGS },
   teal: { shine: 0xe4fff8, light: 0x86e2d4, body: 0x46c0b4, shade: 0x2e9e96, shade2: 0x207e7a, beak: 0xffc85a, beakDark: 0xd0902a, eye: 0xd8323a, eyeDark: 0x7a1420, ...LEGS },
   lime: { shine: 0xeef8b8, light: 0xbcd456, body: 0x94b034, shade: 0x789426, shade2: 0x5e781c, beak: 0xffc85a, beakDark: 0xd0902a, eye: 0xd8323a, eyeDark: 0x7a1420, ...LEGS },
 } satisfies Record<'yellow' | RivalId, Plumage>;
 
-// light, mid and dark husk, its fibres, the eyes
+// light, mid and dark husk, its fibers, the eyes
 export const COCONUT = { l: 0xb07a48, m: 0x8a5a32, d: 0x5e3a1e, f: 0xc8956a, e: 0x3a2414 };
 
 export const SWORD = { edge: 0xffffff, blade: 0xc4d0e4, spine: 0x8e9cb6, guard: 0xe8b43c, arc: 0xeef8ff, arcEdge: 0xb4d6f0 };
 
 /**
- * The cat's colours by letter: L S D fur (lit, base, shade), T stripes, W white, p pink, k dark, w the eyes' glint,
+ * The cat's colors by letter: L S D fur (lit, base, shade), T stripes, W white, p pink, k dark, w the eyes' glint,
  * e their blue, 1 2 3 the gem (light to dark), f c F the wing's feathers, coverts and the lines between, q r t its tips.
  */
-export const CAT_COLOURS: Record<string, number> = {
+export const CAT_COLORS: Record<string, number> = {
   L: 0xc8cedc, S: 0xa2aabc, D: 0x7c8498, T: 0x5a6276, W: 0xf4f6fa, p: 0xf2a0b4, k: 0x2a2430, w: 0xffffff, e: 0x58a8f0,
   1: 0xff9ec0, 2: 0xf0507e, 3: 0xb02858, f: 0xffffff, c: 0xeef0f6, F: 0xb8bcc8, q: 0xf8c4dc, r: 0xd8c4f4, t: 0xbcdcf8,
 };

@@ -98,7 +98,7 @@ function preview(out: Img[]): Canvas {
   c.text('BIRDBUSTER', left, y0 + 19, UI.gold).text("JJ'S", left + 1, y0 + 9, UI.text);
   const feather = pixelsOf(out, 'item.feather');
   for (const [x, up] of [[-29, 24], [29, 13]]) c.blit(feather, mid + x - 8, GROUND_Y - up - 8);
-  bird(out, c, IDLE, mid + 1, GROUND_Y);                  // +1: tail to beak centred
+  bird(out, c, IDLE, mid + 1, GROUND_Y);                  // +1: tail to beak centered
   return c.part(x0, y0, w, h).scaled(K);
 }
 

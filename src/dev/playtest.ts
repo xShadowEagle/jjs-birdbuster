@@ -12,7 +12,7 @@ import type { CutsceneId } from '../story/cutscenes';
 import type { Beat } from '../story/cutscene';
 import type Controls from '../controls';
 import type { KeyName } from '../controls';
-import { Shockwave } from '../entities/enemies/Grey';
+import { Shockwave } from '../entities/enemies/Gray';
 import { Feather } from '../entities/enemies/Teal';
 import Lime, { Slash } from '../entities/enemies/Lime';
 import { Needle } from '../entities/enemies/Kaktu';

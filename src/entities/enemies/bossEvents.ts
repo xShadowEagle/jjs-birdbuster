@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { SayEvent } from '../../events';
 
 export const BossEvent = { Swoop: 'swoop' } as const;
-export const GreyEvent = { Pound: 'pound' } as const;
+export const GrayEvent = { Pound: 'pound' } as const;
 export const TealEvent = { Throw: 'teal-throw', Deflect: 'teal-deflect', Bat: 'teal-bat', Struck: 'teal-struck' } as const;
 export const LimeEvent = {
   Shield: 'lime-shield', Slash: 'lime-slash', Burst: 'lime-burst',
@@ -13,7 +13,7 @@ export const LimeEvent = {
 /** x, y: world px */
 export interface BossEvents {
   [BossEvent.Swoop]: [ghosts?: number];
-  [GreyEvent.Pound]: [x: number];
+  [GrayEvent.Pound]: [x: number];
   [TealEvent.Throw]: [glint: boolean];
   [TealEvent.Deflect]: [x: number, y: number];
   [TealEvent.Bat]: [];

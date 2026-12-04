@@ -6,7 +6,7 @@ import type { Arena, Attack } from '../src/entities/enemies/Enemy';
 import Barrier from '../src/entities/enemies/Barrier';
 import type Boss from '../src/entities/enemies/Boss';
 import { makeBoss } from '../src/entities/enemies/bosses';
-import { GREY_MOVES, type GreyMove } from '../src/entities/enemies/Grey';
+import { GRAY_MOVES, type GrayMove } from '../src/entities/enemies/Gray';
 import { TEAL_MOVES, type TealMove } from '../src/entities/enemies/Teal';
 import { LIME_MOVES, type LimeMove } from '../src/entities/enemies/Lime';
 import { LEVELS } from '../src/levels';
@@ -23,12 +23,12 @@ export const isBoss = (f: Foe | ''): f is BossKind => RIVAL_IDS.some(r => f === 
 export const rivalOf = (k: BossKind) => k.split('.')[0] as RivalId;
 const BOSSES = Object.values(LEVELS).flatMap(l => l.bosses ?? []);
 export const BOSS_THINGS: Record<RivalId, string[]> = {
-  grey: ['fx.shockwave', 'fx.crater', 'fx.furrow', 'fx.plow'],
+  gray: ['fx.shockwave', 'fx.crater', 'fx.furrow', 'fx.plow'],
   teal: ['char.boss_teal_show', ...TEAL_PLUCKED.flatMap(n => [`char.boss_teal_plucked_${n}`, `char.boss_teal_show_plucked_${n}`]), 'item.feather'],
   lime: ['char.boss_lime_show', 'char.boss_lime_dazed', 'fx.lime_slash', 'fx.orb'],
 };
 const BOSS_MOVES: Record<RivalId, [string, string][]> = {
-  grey: GREY_MOVES.map(m => [m, ({ pound: 'Pound', swoop: 'Swoop', double: 'DoubleSwoop', big: 'BigPound' } satisfies Record<GreyMove, string>)[m]]),
+  gray: GRAY_MOVES.map(m => [m, ({ pound: 'Pound', swoop: 'Swoop', double: 'DoubleSwoop', big: 'BigPound' } satisfies Record<GrayMove, string>)[m]]),
   teal: TEAL_MOVES.map(m => [m, ({ volley: 'Volley', rally: 'Rally', feint: 'Feint', finale: 'Finale', swoop: 'Swoop' } satisfies Record<TealMove, string>)[m]]),
   lime: LIME_MOVES.map(m => [m, ({ slash: 'Slash', charge: 'Charge', swoop: 'Swoop' } satisfies Record<LimeMove, string>)[m]]),
 };

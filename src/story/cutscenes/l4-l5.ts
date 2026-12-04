@@ -11,7 +11,7 @@ export const l4l5: CutsceneDef = {
     TOWER,
     ...LOCKS,
     { id: 'nest', texture: 'item.feather', x: TOWER_X, y: 2, hidden: true },
-    { id: 'fae', texture: 'enemy.fae', anim: 'fae_hold_grey', x: 450, y: FAE_Y, flip: true },
+    { id: 'fae', texture: 'enemy.fae', anim: 'fae_hold_gray', x: 450, y: FAE_Y, flip: true },
     RIDER,
   ],
   beats: [

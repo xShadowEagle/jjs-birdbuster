@@ -5,11 +5,11 @@ import { BIRD_FRAMES } from '../../assets/manifest';
 import type { Box } from '../../geom';
 import Enemy, { type Arena, type Attack, type HitResult, type Meeting } from './Enemy';
 import Boss, { CROUCH_FRAME, LOW_Y, ORIGIN_Y, FRAME_SIZE, STAND_Y, type BossPhase, type BossSpec } from './Boss';
-import { GreyEvent, emitBoss } from './bossEvents';
+import { GrayEvent, emitBoss } from './bossEvents';
 
-type GreyPhase = 'climb' | 'aim' | 'drop' | 'stuck' | 'free' | 'lift' | 'reenter';
-export const GREY_MOVES = ['pound', 'swoop', 'double', 'big'] as const;
-export type GreyMove = (typeof GREY_MOVES)[number];
+type GrayPhase = 'climb' | 'aim' | 'drop' | 'stuck' | 'free' | 'lift' | 'reenter';
+export const GRAY_MOVES = ['pound', 'swoop', 'double', 'big'] as const;
+export type GrayMove = (typeof GRAY_MOVES)[number];
 
 type Point = readonly [number, number];
 /** px per unit of the bird's 40 px frames: points in his frames are given in those */
@@ -31,9 +31,9 @@ const WAVES = { small: 1, big: 5, gapMs: 150, speed: 150, range: 260 };
 const DIG = { plowDx: 4, stayMs: 1200, fadeMs: 400 };
 const REENTER = { sx: GAME_W - 24, windupMs: 450 };
 const ANGER_MS = 900;
-const HARMLESS: readonly (BossPhase | GreyPhase)[] = ['stuck', 'free', 'lift', 'stunned'];
+const HARMLESS: readonly (BossPhase | GrayPhase)[] = ['stuck', 'free', 'lift', 'stunned'];
 
-export default class Grey extends Boss<GreyPhase, GreyMove> {
+export default class Gray extends Boss<GrayPhase, GrayMove> {
   private moves = 0;
   private swoopAgain = false;
   private big = false;
@@ -146,7 +146,7 @@ export default class Grey extends Boss<GreyPhase, GreyMove> {
     return r;
   }
 
-  protected override go(phase: BossPhase | GreyPhase): void {
+  protected override go(phase: BossPhase | GrayPhase): void {
     if (this.phase === 'stuck') { this.dizzy(false); this.leaveDig(); this.setFlipX(true); }
     this.anims.timeScale = 1;
     switch (phase) {
@@ -173,7 +173,7 @@ export default class Grey extends Boss<GreyPhase, GreyMove> {
     this.scene.tweens.add({ targets: this, scaleX: 1, scaleY: 1, duration: SQUASH.ms, ease: 'Back.out' });
     this.wavesSent = 0;
     this.dizzy(true);
-    emitBoss(this, GreyEvent.Pound, this.x);
+    emitBoss(this, GrayEvent.Pound, this.x);
   }
 
   /** `p` as drawn, facing left */

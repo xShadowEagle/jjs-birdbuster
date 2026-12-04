@@ -3,7 +3,7 @@ import { UI } from './colors';
 
 const STEP = 0.05;
 
-/** For 0 to 1; its left edge at (x, y centre). */
+/** For 0 to 1; its left edge at (x, y center). */
 export class Slider extends Phaser.GameObjects.Container {
   private readonly g: Phaser.GameObjects.Graphics;
   private dragging = false;

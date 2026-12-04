@@ -1,11 +1,11 @@
 import { ascii, type Img, type PixelFn, type Px } from './lib/pixels.ts';
 import { ell, fluffy, segDist } from './lib/shapes.ts';
 import { asciiImage, image, sheet } from './lib/assets.ts';
-import { CAT_COLOURS, FLO, FLO_COLOURS, JJ, OUTLINE, SWORD } from './palette.ts';
+import { CAT_COLORS, FLO, FLO_COLORS, JJ, OUTLINE, SWORD } from './palette.ts';
 
 /** Rows 9-13, columns 10-16 of the sprite. */
 const JJ_FACE = ['hhsss..', 'sssEss.', 'sssess.', 'ssssss.', 'hssssm.'];
-const JJ_FACE_COLOURS: Record<string, number> = { s: JJ.skin, E: JJ.eyeDark, e: JJ.eye, m: JJ.lips, h: JJ.hair };
+const JJ_FACE_COLORS: Record<string, number> = { s: JJ.skin, E: JJ.eyeDark, e: JJ.eye, m: JJ.lips, h: JJ.hair };
 
 /** sway: her hair, back; near, far: each ankle's [forward, lift] */
 const JJ_POSES: { bob: number; sway: number; near: [number, number]; far: [number, number] }[] = [
@@ -28,7 +28,7 @@ function jjStand(frame: number): PixelFn {
     if (segDist(px, py, 14.4, 22.4, 17, 20.6) < 0.6) return JJ.boot;
     if (segDist(px, py, 13.6, 21.2, 14.8, 23.6) < 0.6) return SWORD.guard;
     const f = JJ_FACE[Math.floor(upperY) - 9]?.[x - 10];
-    if (f && f !== '.') return JJ_FACE_COLOURS[f];
+    if (f && f !== '.') return JJ_FACE_COLORS[f];
     if (ell(px, upperY, 12, 15, 3.1, 1.3)) return JJ.scarf;
     if (segDist(px, upperY, 9.5, 15.6, 3.2, 17.6 + wave(px) * 0.8) < 0.8) return JJ.scarfDark;
     const crown = fluffy(px, upperY, 10.4, 8.2, 5.4, 5.2, 9, 0.1) && (upperY < 9 || px < 15.5);
@@ -80,7 +80,7 @@ const jjPortrait: PixelFn = (x, y) => {
   return null;
 };
 
-/** Letters as in FLO_COLOURS. */
+/** Letters as in FLO_COLORS. */
 const FLO_HEAD = [
   '..kkkk..',
   '.kkkkkk.',
@@ -110,7 +110,7 @@ function flo(frame: number): PixelFn {
     const a = arm(1) ?? arm(-1);
     if (a !== null) return a;
     const h = FLO_HEAD[Math.floor(upperY) - 1]?.[x - 6];
-    if (h && h !== '.') return FLO_COLOURS[h];
+    if (h && h !== '.') return FLO_COLORS[h];
     if (px >= 8.6 && px < 11.4 && upperY >= 10 && upperY < 12) return FLO.skinDark;
     const row = Math.floor(upperY), shoulders = row === 11 ? 1 : 0;
     if (upperY >= 11.5 && py < 21.5 && px >= 5 + shoulders && px < 15 - shoulders) {
@@ -124,7 +124,7 @@ function flo(frame: number): PixelFn {
   };
 }
 
-/** The left half, mirrored; FLO_PORTRAIT_EXTRA is what isn't symmetric. Letters as in FLO_COLOURS. */
+/** The left half, mirrored; FLO_PORTRAIT_EXTRA is what isn't symmetric. Letters as in FLO_COLORS. */
 const FLO_PORTRAIT_LEFT = [
   '............',
   '............',
@@ -161,7 +161,7 @@ function floPortrait(): string[] {
   return rows.map(r => r.join(''));
 }
 
-/** Letters as in CAT_COLOURS. */
+/** Letters as in CAT_COLORS. */
 const CAT_FRAMES: string[][] = [
   [
     '........................',
@@ -283,7 +283,7 @@ export function makeCast(out: Img[]): void {
   sheet(out, 'char.jj', JJ_POSES.map((_, i) => jjStand(i)), OUTLINE);
   sheet(out, 'char.flo', [flo(0), flo(1), flo(2)], OUTLINE);
   image(out, 'portrait.jj', 24, 24, jjPortrait, OUTLINE);
-  asciiImage(out, 'portrait.flo', floPortrait(), FLO_COLOURS, OUTLINE);
-  sheet(out, 'char.cat', CAT_FRAMES.map(rows => ascii(rows, CAT_COLOURS)), OUTLINE);
-  asciiImage(out, 'portrait.cat', CAT_PORTRAIT, CAT_COLOURS, OUTLINE);
+  asciiImage(out, 'portrait.flo', floPortrait(), FLO_COLORS, OUTLINE);
+  sheet(out, 'char.cat', CAT_FRAMES.map(rows => ascii(rows, CAT_COLORS)), OUTLINE);
+  asciiImage(out, 'portrait.cat', CAT_PORTRAIT, CAT_COLORS, OUTLINE);
 }

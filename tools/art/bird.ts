@@ -4,7 +4,7 @@ import { beside, ell, fluffy, noise, rell, rfluffy, segDist, tri } from './lib/s
 import { ANIMS, BIRD_FRAMES, SHEETS, TEAL_PLUCKED, type SheetKey } from '../../src/assets/manifest.ts';
 import { RIVAL_IDS } from '../../src/rivals.ts';
 import { SLIDE_HEADROOM } from '../../src/constants.ts';
-import { FLO_COLOURS, JJ, OUTLINE, PLUMAGE, SWORD, type Plumage } from './palette.ts';
+import { FLO_COLORS, JJ, OUTLINE, PLUMAGE, SWORD, type Plumage } from './palette.ts';
 
 // The bird's shapes are in units of a 40 px frame.
 
@@ -133,7 +133,7 @@ function jjSeated(sx: number, sy: number, f: Frame, flo: boolean): Layer {
   };
 }
 
-/** Letters as in FLO_COLOURS. */
+/** Letters as in FLO_COLORS. */
 const FLO_PROFILE = [
   '..kkkk..',
   '.kkkkkkk',
@@ -174,10 +174,10 @@ function floRiding(sx: number, sy: number, { pose, phase }: Frame): { front: Lay
     const row = y - FLO_PROFILE.length;
     return FLO_ASTRIDE[row]?.[x - (row >= FLO_ASTRIDE.length - 5 ? swing : 0)] ?? '.';      // the shin and the sneaker swing
   };
-  const colour = (c: string): Px => (c === '.' ? null : FLO_COLOURS[c]);
+  const color = (c: string): Px => (c === '.' ? null : FLO_COLORS[c]);
   return {
-    front: (px, py) => { const c = at(px, py); return c === 'A' || c === 'H' ? colour(c) : null; },
-    back: (px, py) => { const c = at(px, py); return c === 'A' || c === 'H' ? null : colour(c); },
+    front: (px, py) => { const c = at(px, py); return c === 'A' || c === 'H' ? color(c) : null; },
+    back: (px, py) => { const c = at(px, py); return c === 'A' || c === 'H' ? null : color(c); },
   };
 }
 
@@ -278,14 +278,14 @@ function wings({ pose, phase, wing, far, held, grip = 3 }: Frame, C: Plumage, cx
   };
 }
 
-/** [dx, dy, rx, ry, degrees up from straight back], from the body's centre */
+/** [dx, dy, rx, ry, degrees up from straight back], from the body's center */
 const PLUMES: [number, number, number, number, number][] = [[-8.5, -6.5, 5.2, 2.4, 58], [-10, -3, 4.8, 2.3, 32], [-10, 0.5, 4, 2, 10]];
 /** the tail's extra degrees up */
 const TAIL_RUN = [0, 5, 8, 5, 0, -4];
-/** [root, tip], from the body's centre */
+/** [root, tip], from the body's center */
 const RUFFLES: [P, P][] = [[[-3, -5], [-5.5, -9.5]], [[6.5, 2.5], [10, 4.5]], [[-1, 5.5], [-2.5, 9.5]]];
 
-/** Triangles from the head's centre; the crest's spikes [base, base, tip] each. */
+/** Triangles from the head's center; the crest's spikes [base, base, tip] each. */
 const BEAK: Record<'open' | 'hurt' | 'shut', P[][]> = {
   open: [[[3.2, -1.4], [9.6, 1.2], [3.6, 2]], [[3.6, 2], [8, 2], [3.4, 3.6]]],
   hurt: [[[3.4, -1.2], [8.5, 0], [3.6, 1]], [[3.6, 2], [7.2, 3.6], [3.4, 3.2]]],
@@ -491,8 +491,8 @@ const GROANS: Frame[] = [{ ...GROAN, bob: 3, legs: bent(7) }, { ...GROAN, bob: 2
 
 /** the soles to the front */
 const KICK_TOES: P[] = [[2.4, -1.6], [3, 0], [2.2, 1.5]];
-/** The frame order is ANIMS' grey_crouch, grey_kick (the manifest). */
-const GREY_KICK: Frame[] = [
+/** The frame order is ANIMS' gray_crouch, gray_kick (the manifest). */
+const GRAY_KICK: Frame[] = [
   { ...SHOW, bob: 3, tilt: -4, head: [0.5, 2], crest: 'up', tail: 4, legs: bent(7, 3) },
   { ...SHOW, bob: -5, tilt: -22, head: [-3.5, 1.5], crest: 'swept', open: true, tail: -10, wing: [[-50, 10], [-36, 12], [-22, 13], [-8, 12]], far: [[-30, 10], [-18, 12], [-6, 13], [6, 12]],
     legs: [{ heel: [5, 0.5], ankle: [12, -0.5], planted: false, toes: KICK_TOES }, { heel: [4.5, 2.5], ankle: [11, 2.5], planted: false, toes: KICK_TOES }] },
@@ -588,7 +588,7 @@ export function makeBird(out: Img[]): void {
     birdSheet(out, `char.rival_${r}_brood`, PLUMAGE[r], BROOD);
     image(out, `portrait.${r}`, 24, 24, birdPortrait(PLUMAGE[r]), OUTLINE);
   }
-  birdSheet(out, 'char.rival_grey_kick', PLUMAGE.grey, GREY_KICK);
+  birdSheet(out, 'char.rival_gray_kick', PLUMAGE.gray, GRAY_KICK);
   birdSheet(out, 'char.boss_teal_show', PLUMAGE.teal, TEAL_SHOW);
   birdSheet(out, 'char.boss_lime_show', PLUMAGE.lime, LIME_SHOW);
   birdSheet(out, 'char.boss_lime_dazed', PLUMAGE.lime, LIME_DAZED);

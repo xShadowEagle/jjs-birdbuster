@@ -72,7 +72,7 @@ export const DE: Record<TextKey, string> = {
   'name.bird': 'Bobo',
   'name.flo': 'Flo',
   'name.cat': '???',
-  'name.grey': 'Grey',
+  'name.gray': 'Gray',
   'name.teal': 'Teal',
   'name.lime': 'Lime',
 
@@ -190,7 +190,7 @@ export const DE: Record<TextKey, string> = {
   'credits.cast.bird': 'Trusty Steed',
   'credits.cast.flo': 'Ultimativer Eierkopf',
   'credits.cast.cat': 'Flauschiger Kuchendieb',
-  'credits.cast.grey': 'Stampfiger Stampfer',
+  'credits.cast.gray': 'Stampfiger Stampfer',
   'credits.cast.teal': 'Pew Pew Pew',
   'credits.cast.lime': 'Offizielle Brutstation',
   'credits.cast.extras': 'Rogue, Kaktu, Archid, Fae',

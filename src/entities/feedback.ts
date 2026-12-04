@@ -7,7 +7,7 @@ import type Player from './Player';
 import type Rainbow from './Rainbow';
 import type { Hit } from './Enemies';
 import type Boss from './enemies/Boss';
-import { BossEvent, GreyEvent, LimeEvent, TealEvent, hookBoss } from './enemies/bossEvents';
+import { BossEvent, GrayEvent, LimeEvent, TealEvent, hookBoss } from './enemies/bossEvents';
 import { crumble } from './enemies/breaks';
 
 export type Sounds = (play: () => void) => void;
@@ -52,7 +52,7 @@ export function bossFeedback(scene: Phaser.Scene, fx: Fx, boss: Boss<string>, so
   const shake = (ms: number, k: number) => scene.cameras.main.shake(ms, k);
   hookBoss(boss, [
     [BossEvent.Swoop, (ghosts?: number) => fx.afterimages(boss, undefined, ghosts ?? SWOOP_GHOSTS)],
-    [GreyEvent.Pound, (x: number) => { sound(sfx.pound); crumble(scene, x, DEPTH.fx); shake(160, 0.008); }],
+    [GrayEvent.Pound, (x: number) => { sound(sfx.pound); crumble(scene, x, DEPTH.fx); shake(160, 0.008); }],
     [TealEvent.Throw, (glint: boolean) => { sound(sfx.whoosh); if (glint) sound(sfx.ting); }],
     [TealEvent.Deflect, (x: number, y: number) => { sound(sfx.clang); fx.sparkle(x, y); shake(60, 0.004); }],
     [TealEvent.Bat, () => { sound(sfx.peck); sound(sfx.ting); }],

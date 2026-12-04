@@ -126,7 +126,7 @@ const ROGUE_FRAMES = [
     '........................',
   ],
 ];
-const ROGUE_COLOURS = {
+const ROGUE_COLORS = {
   L: 0x5aa05e, M: 0x3a7a46, D: 0x285a32, h: 0x1c4024,      // coat, light to dark, and its hem
   f: 0x0e1a12, e: 0xffd84a, E: 0xfff8c8, p: 0xd8c0a0,      // the face's shadow, glowing eyes, paws
   b: 0x3e2616, g: 0xe0b84a,                                  // belt and buckle
@@ -265,7 +265,7 @@ const KAKTU_FRAMES = [
     '........................',
   ],
 ];
-const KAKTU_COLOURS = {
+const KAKTU_COLORS = {
   L: 0x8ad06a, M: 0x4aa05a, D: 0x2a7044, X: 0x1a4a30,      // body, light to dark; feet
   s: 0xf4f0c8,                                               // spines
   p: 0xff6aa8, P: 0xffb8d8, y: 0xffe04a,                     // the flower
@@ -328,7 +328,7 @@ const KAKTU_BIG_MID_STRIDE = [
   '.........XXXXX....XXXXX.........',
   '................................',
 ];
-/** Letters as in KAKTU_COLOURS. */
+/** Letters as in KAKTU_COLORS. */
 const KAKTU_BIG_FRAMES = [
   [
     '................................',
@@ -500,7 +500,7 @@ const ARCHID_FRAMES = [
     '..........................',
   ],
 ];
-const ARCHID_COLOURS = {
+const ARCHID_COLORS = {
   L: 0xe0c0f0, M: 0xb488d8, D: 0x7e58a8,      // body, light to dark
   l: 0xf0a0cc, h: 0xffd0e8, t: 0xd0609a,      // legs: petal pink, a light knee, darker tips
   w: 0xffffff, W: 0xffd8ec, y: 0xffe04a,      // the flower on its back; white also the eyes' glints
@@ -595,10 +595,10 @@ const FAE_HOLDING = [
   '....sss...s....s...ss.....',
 ];
 const FAE_HOLDING_TOP = [24, 25];
-const FAE_COLOURS = {
+const FAE_COLORS = {
   D: 0x1c2448, M: 0x2e3c72, L: 0x5266a8,      // fur, dark to light
   w: 0xd8c098, W: 0x9a8060,                   // the cloth wrapped round its ears
-  y: 0xffe84a, G: 0xffffff,                   // eyes (recoloured for a key) and their glints; teeth
+  y: 0xffe84a, G: 0xffffff,                   // eyes (recolored for a key) and their glints; teeth
   m: 0x5a0e1e, t: 0xff7a9a, s: 0x161018,      // mouth, tongue, stick limbs
 };
 const FAE_SPARK = [
@@ -614,14 +614,14 @@ const FAE_SPARK = [
 ];
 
 export function makeEnemies(out: Img[]): void {
-  sheet(out, 'enemy.rogue', ROGUE_FRAMES.map(rows => ascii(rows, ROGUE_COLOURS)), OUTLINE);
-  asciiImage(out, 'enemy.rogue_knife', KNIFE, ROGUE_COLOURS, OUTLINE);
+  sheet(out, 'enemy.rogue', ROGUE_FRAMES.map(rows => ascii(rows, ROGUE_COLORS)), OUTLINE);
+  asciiImage(out, 'enemy.rogue_knife', KNIFE, ROGUE_COLORS, OUTLINE);
   const kaktu = [...KAKTU_FRAMES, ...KAKTU_FRAMES.map((rows, i) => litKaktu(rows, KAKTU_BELLY, 10, KAKTU_BELLY_TOP[i]))];
-  sheet(out, 'enemy.kaktu', kaktu.map(rows => ascii(rows, KAKTU_COLOURS)), OUTLINE);
-  asciiImage(out, 'enemy.kaktu_needle', NEEDLE, KAKTU_COLOURS, OUTLINE);
+  sheet(out, 'enemy.kaktu', kaktu.map(rows => ascii(rows, KAKTU_COLORS)), OUTLINE);
+  asciiImage(out, 'enemy.kaktu_needle', NEEDLE, KAKTU_COLORS, OUTLINE);
   const big = [...KAKTU_BIG_FRAMES, ...KAKTU_BIG_FRAMES.map((rows, i) => litKaktu(rows, KAKTU_BIG_BELLY, 13, KAKTU_BIG_BELLY_TOP[i]))];
-  sheet(out, 'enemy.kaktu_big', big.map(rows => ascii(rows, KAKTU_COLOURS)), OUTLINE);
-  sheet(out, 'enemy.archid', ARCHID_FRAMES.map(rows => ascii(rows, ARCHID_COLOURS)), OUTLINE);
+  sheet(out, 'enemy.kaktu_big', big.map(rows => ascii(rows, KAKTU_COLORS)), OUTLINE);
+  sheet(out, 'enemy.archid', ARCHID_FRAMES.map(rows => ascii(rows, ARCHID_COLORS)), OUTLINE);
   // wrapped in silk (S, s)
   asciiImage(out, 'enemy.archid_coconut', [
     '......s......',
@@ -638,9 +638,9 @@ export function makeEnemies(out: Img[]): void {
     '...S.ddd.....',
     '.............',
   ], { ...COCONUT, S: 0xfafaf4, s: 0xd6d6de }, OUTLINE);
-  const fae = (rows: string[], eyes = FAE_COLOURS.y) => ascii(rows, { ...FAE_COLOURS, y: eyes });
+  const fae = (rows: string[], eyes = FAE_COLORS.y) => ascii(rows, { ...FAE_COLORS, y: eyes });
   const holding = FAE_FRAMES.map((rows, i) => rows.map((r, y) => FAE_HOLDING[y - FAE_HOLDING_TOP[i]] ?? r));
   sheet(out, 'enemy.fae', [...FAE_FRAMES.map(rows => fae(rows)),
     ...RIVAL_IDS.flatMap(r => holding.map(rows => fae(rows, PLUMAGE[r].light)))], OUTLINE);
-  asciiImage(out, 'enemy.fae_spark', FAE_SPARK, { y: FAE_COLOURS.y, Y: 0xfff6b0, G: 0xffffff }, OUTLINE);
+  asciiImage(out, 'enemy.fae_spark', FAE_SPARK, { y: FAE_COLORS.y, Y: 0xfff6b0, G: 0xffffff }, OUTLINE);
 }

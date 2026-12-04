@@ -74,7 +74,7 @@ export function decodePng(bytes: Uint8Array): Rgba {
     o += 12 + n;
   }
   const bpp = BPP[type];
-  if (!bpp) throw new Error(`PNG colour type ${type}`);
+  if (!bpp) throw new Error(`PNG color type ${type}`);
   const raw = inflateSync(concat(idat)), stride = w * bpp, rgba = new Uint8Array(w * h * 4);
   let prev = new Uint8Array(stride), cur = new Uint8Array(stride);
   for (let y = 0; y < h; y++) {

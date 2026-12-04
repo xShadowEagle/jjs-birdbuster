@@ -4,6 +4,7 @@
 A sidescrolling autorunner: the bird runs at one constant speed, and the player only times moves. Each biome teaches one new move and one new obstacle (docs/levels.md).
 
 ## Feel
+The game should be easy to pick up and fair when it gets hard.
 - **Timing:** The bird is always running and never slows, so timing is the whole skill.
 - **Buttons:** Big buttons on the screen, one thumb per side; a jump-only level makes the whole screen the jump button.
 - **Forgiving Jumps:** Coyote time, jump buffering, variable jump height, and holding to glide.

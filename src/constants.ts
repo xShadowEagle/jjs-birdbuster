@@ -20,7 +20,7 @@ export const DROP_BEHIND = 64;
 
 /** Px: the tower's bricks lie in courses `h` high, every other one shifted by half a brick; the wall's are `wallW` wide, and it breaks along them. */
 export const BRICK = { h: 8, wallW: 10 };
-/** The row of each of Grey's dig images (fx.crater, fx.furrow, fx.plow) that lies on the floor line. */
+/** The row of each of Gray's dig images (fx.crater, fx.furrow, fx.plow) that lies on the floor line. */
 export const DIG_FLOOR = { crater: 5, furrow: 1, plow: 8 };
 
 export const RETRY_DELAY = 800;

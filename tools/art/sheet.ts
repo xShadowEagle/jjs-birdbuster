@@ -1,4 +1,4 @@
-// PNGs (or parts of them) scaled up side by side on a grey checker, written to one PNG. Paths are
+// PNGs (or parts of them) scaled up side by side on a gray checker, written to one PNG. Paths are
 // tried as given, then under public/assets/. `path#n` is frame n of a sheet (its frame size from the
 // manifest, or from a draft's @WxH name); `path:x,y,w,h` any rectangle; `--row` starts a new row.
 //   npm run art:sheet -- [--out tmp/sheet.png] [--scale 6] ui/heart.png workbench/drafts/a/ui/heart.png --row characters/bird.png#10

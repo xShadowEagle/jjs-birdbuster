@@ -20,14 +20,14 @@ Add a `Block` with a `tier` to the level's list, following docs/levels.md, secti
 ## Enemy
 1. Write a class in `src/entities/enemies/` that extends `Enemy`, with its hitbox, `hp`, `weakTo` and its scripted path in `move(dt, arena)`. Something it throws is an enemy too, added with `arena.add()`, like the Rogue's knife. `Enemy` has optional hooks for carrying the level's item, taking an attack and its defeat.
 2. If the bird should slide under it, let it pass over a sliding bird's box with a gap (`swoopY(boxH, gap)`) that its sprite also clears (`SLIDE_HEADROOM`).
-3. For variants of one behaviour, use a kind table with a subclass each, like the Kaktu's.
+3. For variants of one behavior, use a kind table with a subclass each, like the Kaktu's.
 4. Give it a symbol (section Block Symbol), and draw its art: a sheet `enemy.<name>` and its animations (section Art).
 5. If it needs a new trick, teach it to the play-test bot (`autopilot` in `src/dev/playtest.ts`).
 
 ## Boss
 Add a `BossSpec` to the level's `bosses`; the bosses are fought one after another.
 - **New Rival:** Add an entry to `RIVALS` (`src/rivals.ts`) and its plumage to `PLUMAGE` (`tools/art/palette.ts`), then run `npm run bake:art`. Its sheet, portrait, animations and speaking character follow from the list.
-- **Moves:** Write a class that extends `Boss.ts`, like `Grey.ts`, `Teal.ts` and `Lime.ts`, and pick it by rival in `makeBoss` (`src/entities/enemies/bosses.ts`).
+- **Moves:** Write a class that extends `Boss.ts`, like `Gray.ts`, `Teal.ts` and `Lime.ts`, and pick it by rival in `makeBoss` (`src/entities/enemies/bosses.ts`).
 - **Sounds & Effects:** Emit them as events, and play them in `bossFeedback` (`src/entities/feedback.ts`).
 - **Workbench & Bot:** List its moves in `BOSS_MOVES` (`workbench/foes.ts`), and teach them to the play-test bot.
 
@@ -44,7 +44,7 @@ Add a `BossSpec` to the level's `bosses`; the bosses are fought one after anothe
 ## Cutscene
 1. Write a script in `src/story/cutscenes/`: a stage, actors and beats, with shared pieces in `beats.ts`. To look at a moment, run `playtest.cutscene(id, stop)` and take a screenshot.
 2. Register it in `CUTSCENES` (`cutscenes/index.ts`), and add a step to `FLOW`.
-3. For a new character, add it to `src/story/characters.ts` with a portrait. If its head isn't at the sprite's top centre, or two share a sprite like JJ on the bird, add it to `HEADS`.
+3. For a new character, add it to `src/story/characters.ts` with a portrait. If its head isn't at the sprite's top center, or two share a sprite like JJ on the bird, add it to `HEADS`.
 4. For a new kind of beat, extend the `Beat` union and `Cutscene.play()`.
 
 ## Move
@@ -60,7 +60,7 @@ A move touches several places, with no single table:
 The art is baked from the generators in `tools/art/`; `bake:art`'s options are at the top of `bake.ts`. A change goes in rounds:
 1. **Drafts:** Make about three variants in `workbench/drafts/<set>/<its path under public/assets>`, with a scratch generator, or with `npm run bake:art -- --out workbench/drafts/<set> <path>` after changing a generator.
 2. **Look:** Look at them on the workbench and close up: `npm run art:sheet -- <files>` writes them scaled up side by side to `tmp/sheet.png` (`path#n` for a sheet's frame n, `--row` for a new row). Where it matters, look at them in context too. An effect made in code gets a workbench view instead (`VIEWS` in `workbench/panel.ts`).
-3. **Pick:** Pick one, then make variants of the favourite until one is right.
+3. **Pick:** Pick one, then make variants of the favorite until one is right.
 4. **Build It In:** Let its generator replace the old one, run `npm run bake:art -- --force <path>`, and check that `npm run art:same -- <set>` says "same" for every file. Then look at it in the game and update docs/assets.md.
 
 - **By Hand:** Draw it as a draft, then copy it over the file in `public/assets/` at the same size and layout. Drop its generator, or never `--force` it.
@@ -78,7 +78,8 @@ In a speech bubble, words between `~`s are struck through, and a translation mar
 Credit third-party art, music or a runtime dependency in all three places: `src/credits.ts` (the Credits scene, whose font has no copyright sign or &), `public/licenses.txt` (shipped as is) and docs/assets.md, section Credits.
 
 ## Music & Sound
-- **Music:** Add `public/assets/music/<track>.ogg` and an `.mp3`, normalised to -16 LUFS, with a key in `MUSIC`, and use it as a level's or a cutscene's `music`. To level a track, `ffmpeg -i in.ogg -af loudnorm=print_format=json -f null -` gives its loudness (`input_i`), and the gain is -16 minus that. Apply it with `-af volume=<gain>dB`, and encode with `-c:a libvorbis -b:a 96k` and `-c:a libmp3lame -b:a 96k`.
+Music comes as audio files, while the sound effects are code.
+- **Music:** Add `public/assets/music/<track>.ogg` and an `.mp3`, normalized to -16 LUFS, with a key in `MUSIC`, and use it as a level's or a cutscene's `music`. To level a track, `ffmpeg -i in.ogg -af loudnorm=print_format=json -f null -` gives its loudness (`input_i`), and the gain is -16 minus that. Apply it with `-af volume=<gain>dB`, and encode with `-c:a libvorbis -b:a 96k` and `-c:a libmp3lame -b:a 96k`.
 - **Sound Effects:** Add an entry to `TONES` (`src/audio/sfx.ts`), played by `sfx.<name>()`; cutscenes can play the ones without arguments. List it in `SOUND_GROUPS` (`workbench/sounds.ts`) for the workbench.
 
 ## Tuning
