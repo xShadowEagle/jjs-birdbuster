@@ -25,14 +25,12 @@ export const SCREENS = [
   ['desktop', 'Desktop', 1920, 1080],
 ] as const;
 type Screen = (typeof SCREENS)[number][0];
-export const SLEEPS = [['deep', 'Fast Asleep'], ['nap', 'Napping']] as const;
-type Sleep = (typeof SLEEPS)[number][0];
 
 // the fields are the hash's parameters by name: renaming one breaks bookmarks
 interface State {
   image: string; biome: BiomeId; anim: string; zoom: number; view: View; press: Press; swing: (typeof SWING_ICONS)[number]; pose: Pose;
   foe: Foe; attack: Attack; target: Foe | ''; boxes: boolean; sound: boolean; sfx: string; run: boolean; pick: number;
-  text: TextKey; lang: LanguageId; only: Shown; screen: Screen; sleep: Sleep;
+  text: TextKey; lang: LanguageId; only: Shown; screen: Screen;
 }
 
 const fromHash = (): State => {
@@ -59,7 +57,6 @@ const fromHash = (): State => {
     lang: LANGUAGES.find(l => l.id === hash.get('lang'))?.id ?? 'de',
     only: SHOWN.find(([k]) => k === hash.get('only'))?.[0] ?? SHOWN[0][0],
     screen: SCREENS.find(([k]) => k === hash.get('screen'))?.[0] ?? SCREENS[0][0],
-    sleep: SLEEPS.find(([k]) => k === hash.get('sleep'))?.[0] ?? SLEEPS[0][0],
   };
 };
 export const state = fromHash();

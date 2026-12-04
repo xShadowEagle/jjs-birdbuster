@@ -222,9 +222,9 @@ const poked = () => POKED.reduce((c, row, r) => beats(c, row, r * H), new Canvas
 const waking = () => beats(new Canvas(W * WAKING.length, H), WAKING, 0);
 
 /** German on top, as the loading words. */
-function asleepWords(first: 'asleep.deep' | 'asleep.napping', second: 'asleep.later' | 'asleep.poke'): Canvas {
+function nappingWords(): Canvas {
   const LINE = 12, GAP = 6;
-  const blocks = LANGUAGES.map(l => [TEXTS[l.id][first], TEXTS[l.id][second]]);
+  const blocks = LANGUAGES.map(l => [TEXTS[l.id]['asleep.napping'], TEXTS[l.id]['asleep.poke']]);
   const w = Math.max(...blocks.flat().map(l => textWidth(l))) + 2;
   const c = new Canvas(w, blocks.length * 2 * LINE + (blocks.length - 1) * GAP);
   blocks.forEach((lines, b) => lines.forEach((l, i) => c.text(l, 1 + ((w - 2 - textWidth(l)) >> 1), 1 + b * (2 * LINE + GAP) + i * LINE, UI.text)));
@@ -245,8 +245,7 @@ export function makePage(out: Img[]): void {
   push(PAGE_IMAGES['page.banner'], banner(out));
   push(PAGE_IMAGES['page.loading'], loadingWords());
   push(PAGE_IMAGES['page.asleep'], asleep());
-  push(PAGE_IMAGES['page.asleep_words'], asleepWords('asleep.deep', 'asleep.later'));
-  push(PAGE_IMAGES['page.napping_words'], asleepWords('asleep.napping', 'asleep.poke'));
+  push(PAGE_IMAGES['page.napping_words'], nappingWords());
   push(PAGE_IMAGES['page.poked'], poked());
   push(PAGE_IMAGES['page.waking'], waking());
 }

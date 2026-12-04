@@ -1,4 +1,4 @@
-import { saveWoken } from './save';
+import { saveWoken, savedWoken } from './save';
 
 const POKES = 5;
 /** ms: as long as index.html's poked animation. A poke during it doesn't count. */
@@ -6,19 +6,16 @@ const TWITCH = 400;
 /** ms: as long as index.html's waking animation */
 const WAKING = 1500;
 
+/** Bobo naps on every device until he's poked awake there; in the development build only at `?asleep`. */
+export const napping = (): boolean => (import.meta.env.DEV ? new URLSearchParams(location.search).has('asleep') : !savedWoken());
+
 /**
- * Shows index.html's #asleep while the gate is shut. With `wake`, Bobo is only napping: five pokes wake him, then `wake` gets
- * an AudioContext made during the last poke, so the game's sound can start without another tap.
+ * Shows index.html's #asleep: five pokes wake Bobo, then `wake` gets an AudioContext made during the last poke, so the game's
+ * sound can start without another tap.
  */
-export function showAsleep(wake?: (audio?: AudioContext) => void): void {
+export function showAsleep(wake: (audio?: AudioContext) => void): void {
   const screen = document.getElementById('asleep')!, bird = screen.querySelector<HTMLElement>('.bird')!;
   screen.hidden = false;
-  screen.querySelector<HTMLElement>(wake ? '.words.nap' : '.words.deep')!.hidden = false;
-  if (!wake) {
-    document.getElementById('loading')?.remove();
-    return;
-  }
-  screen.classList.add('napping');
   for (const img of bird.querySelectorAll('img')) img.loading = 'eager';      // hidden until the first poke: lazy, they'd come late
   bird.querySelector('.poked')!.addEventListener('animationend', () => bird.classList.remove('poked'));
   let pokes = 0, last = -Infinity;

@@ -5,8 +5,8 @@ How the game is put together. To add things, follow docs/recipes.md.
 ## Map
 ```
 src/
-  main.ts        The entry, kept small: it asks the gate, then shows the loading or the asleep screen
-  game.ts        start(): Phaser and the whole game, a chunk of its own that main.ts loads once the gate opens
+  main.ts        The entry, kept small: it shows the asleep screen or the loading screen
+  game.ts        start(): Phaser and the whole game, a chunk of its own that main.ts loads at once
   config.ts      The game's configuration, shared with the workbench
   constants.ts   Tuning values, sizes, the draw order and the tables the art shares
   events.ts      The events from the Level to the HUD
@@ -41,10 +41,9 @@ The game renders at 400x225 with `pixelArt` and `roundPixels`, in 16 px tiles ab
 
 ## Page
 Everything before the game is plain HTML and CSS in `index.html`, driven by `src/main.ts`, so it shows before Phaser has loaded.
-- **Loading Screen:** It stays hidden until the gate has answered, so it never flashes before the asleep screen. `Boot` fills its bar and removes it once the title is up.
-- **Gate:** Until `NAPS`, midnight on the player's device, `src/gate.ts` keeps the game shut and the page shows Bobo fast asleep. From then on he naps, and `src/asleep.ts` counts pokes: the fifth wakes him, starts the game and creates its AudioContext, so the title's music plays without another tap. The save remembers that he's awake, so it's once on every device.
-- **Secret Link:** `?key=...` opens the game on a device for good, without the pokes, and the save keeps its hash, `KEY`. A new key's hash: `node --import ./tools/resolve-ts.ts -e "import('./src/gate.ts').then(g => console.log(g.keyHash('the key')))"`.
-- **Development:** The development build never locks, except at `/?asleep` and `/?asleep=nap`; `npm run preview` locks like the real thing.
+- **Loading Screen:** It stays hidden until `main.ts` has checked whether Bobo naps, so it never flashes before the asleep screen. `Boot` fills its bar and removes it once the title is up.
+- **Napping:** On a device's first visit Bobo naps, and `src/asleep.ts` counts pokes while the game's chunk loads. The fifth wakes him, starts the game and creates its AudioContext, so the title's music plays without another tap. The save remembers that he's awake, so it's once on every device.
+- **Development:** The development build skips the nap, except at `/?asleep`; `npm run preview` naps like the real thing.
 - **Head:** The page's head holds the icons, the link's preview and `noindex`, and its pictures are `PAGE_IMAGES`, baked by `tools/art/page.ts`. WhatsApp shows only the preview's middle square, so the title and Bobo stay inside it.
 
 ## Scenes & Story
@@ -100,7 +99,7 @@ Music and sound effects both play through Phaser's sound manager, so mute, volum
 - **Settings:** `src/audio/settings.ts` keeps mute itself, since Phaser's `sound.mute` reads wrong while the AudioContext is suspended.
 
 ## Save
-`src/save.ts` keeps the settings, the story's step (a level starts over), whether the story has been played through, the gate's key and whether Bobo was poked awake. It's guarded, so the game works without storage.
+`src/save.ts` keeps the settings, the story's step (a level starts over), whether the story has been played through and whether Bobo was poked awake. It's guarded, so the game works without storage.
 
 ## Testing
 `npm run check` runs `tsc`, then the checkers in `tools/`: the blocks' rules and the reach of placed items (simulated with the game's constants), the manifest against the files, and the texts against the code and the translations, bubble fit included.

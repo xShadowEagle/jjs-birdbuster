@@ -36,9 +36,8 @@
     #loading .bar i { display: block; width: 0; height: 100%; background: #ffd35a; }
     @media (min-height: 600px) { #loading { --k: 4; } }
     @media (min-height: 1000px) { #loading { --k: 6; } }
-    #loading[hidden], #asleep[hidden], #asleep [hidden] { display: none; }
-    #asleep { --k: 2; }
-    #asleep.napping { cursor: pointer; }
+    #loading[hidden], #asleep[hidden] { display: none; }
+    #asleep { --k: 2; cursor: pointer; }
     #asleep .bird { position: relative; width: calc(72px * var(--k)); height: calc(44px * var(--k)); overflow: hidden; }
     #asleep .bird img { position: absolute; top: 0; left: 0; height: 100%; }
     #asleep .bird .asleep { animation: nap 2.4s steps(8) infinite; }
@@ -68,8 +67,7 @@
       <img class="poked" src="/assets/page/poked.png" alt="" loading="lazy" />
       <img class="waking" src="/assets/page/waking.png" alt="" loading="lazy" />
     </div>
-    <img class="words deep" src="/assets/page/asleep_words.png" alt="Bobo is fast asleep... come back later!" loading="lazy" hidden />
-    <img class="words nap" src="/assets/page/napping_words.png" alt="Bobo is napping... poke him awake!" loading="lazy" hidden />
+    <img class="words" src="/assets/page/napping_words.png" alt="Bobo is napping... poke him awake!" loading="lazy" />
   </div>
   <script type="module" src="/src/main.ts"></script>
 </body>

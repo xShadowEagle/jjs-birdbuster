@@ -6,7 +6,7 @@ import { SOUNDS, SOUND_GROUPS, showSound } from './sounds';
 import { GROUPS, KEYS, LANGS, goTo, groupHasTodo, showText, shownCount, stepText, todoIn } from './texts';
 import { languageName } from '../src/language';
 import {
-  BIOME_IDS, POSES, PRESS, SCREENS, SHOWN, SLEEPS, SWING_ICONS, VIEW_IDS, asset, benchImages, changed, countVersionsWith, inPlace, onChange, oneAtATime, pickImage,
+  BIOME_IDS, POSES, PRESS, SCREENS, SHOWN, SWING_ICONS, VIEW_IDS, asset, benchImages, changed, countVersionsWith, inPlace, onChange, oneAtATime, pickImage,
   state, type View,
 } from './state';
 import { lineUp, sheets } from './views/images';
@@ -220,16 +220,12 @@ export const VIEWS: Record<View, ViewDef> = {
   asleep: {
     name: 'Asleep',
     upDown: ['Screen', by => { state.screen = step(SCREENS, SCREENS.findIndex(([id]) => id === state.screen), by)[0]; }],
-    keyA: ['Sleep', () => {
-      state.sleep = step(SLEEPS, SLEEPS.findIndex(([id]) => id === state.sleep), 1)[0];
-      return true;
-    }],
     space: 'Again',
     onSpace: sleepAgain,
     versions: asleepVersions,
     panel: () => {
       el('h2', 'Sleep');
-      buttons([...SLEEPS.map(([id, name]) => [name, state.sleep === id, () => { state.sleep = id; }] as Button), ['Again', false, sleepAgain]]);
+      buttons([['Again', false, sleepAgain]]);
       el('h2', 'Screen');
       buttons(SCREENS.map(([id, name]) => [name, state.screen === id, () => { state.screen = id; }]));
       versionButtons(asleepVersions());

@@ -31,6 +31,6 @@ The panel lists the keys each view uses. In the Enemies, Attacks and Asleep view
 - **Attacks:** The bird's moves, into the air or at a target, with the game's hits, effects and sounds.
 - **Sounds:** Every sound effect, played and drawn as its tones over time.
 - **Texts:** Every text in English and German, shown the way the game shows it. It saves only when opened on this computer (localhost), not over the network.
-- **Asleep:** The page's asleep screen, fast asleep or napping (the game's page at `/?asleep` or `/?asleep=nap`), as a phone, a tablet or a computer shows it, since its size rules pick how big the art is. While Bobo naps, poke him with the mouse: the fifth poke wakes him and the game starts in the frame, and Space puts him back to sleep.
+- **Asleep:** The page's asleep screen (the game's page at `/?asleep`), as a phone, a tablet or a computer shows it, since its size rules pick how big the art is. Poke Bobo with the mouse: the fifth poke wakes him and the game starts in the frame, and Space puts him back to sleep.
 
-Keys: Up/Down Image (Enemy, Target, Sound, Text, Screen); Left/Right Biome; A Animation (Attack, Sleep); W the enemy's attack; Q/E Version; 1 to 4 Size; V View; Space Run (sounds: Play; asleep: Again).
+Keys: Up/Down Image (Enemy, Target, Sound, Text, Screen); Left/Right Biome; A Animation (Attack); W the enemy's attack; Q/E Version; 1 to 4 Size; V View; Space Run (sounds: Play; asleep: Again).

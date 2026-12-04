@@ -5,7 +5,7 @@ const box = document.getElementById('asleep')!;
 const screen = box.querySelector<HTMLElement>('.screen')!;
 const frame = box.querySelector('iframe')!;
 const caption = box.querySelector<HTMLElement>('.caption')!;
-const pageUrl = () => `../?asleep${state.sleep === 'nap' ? '=nap' : ''}`;
+const PAGE = '../?asleep';
 /** index.html: #asleep's padding on both sides, and its gap above the caption */
 const PAD = 24, GAP = 8;
 
@@ -37,7 +37,7 @@ function useVersion(): void {
 function sync(): void {
   const on = state.view === 'asleep';
   document.body.classList.toggle('asleep', on);
-  if (on && frame.getAttribute('src') !== pageUrl()) frame.src = pageUrl();
+  if (on && frame.getAttribute('src') !== PAGE) frame.src = PAGE;
   if (on) useVersion();
   fit();
 }

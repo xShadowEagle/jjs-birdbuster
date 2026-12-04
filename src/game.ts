@@ -16,7 +16,7 @@ import { fitZoom, maxLossHere } from './scale';
 
 declare global { interface Window { game?: Phaser.Game } }
 
-/** The game, Phaser and all: a chunk of its own, loaded once the gate lets it start. */
+/** The game, Phaser and all: a chunk of its own, loaded by main.ts at once, and started once Bobo is awake. */
 export function start(audio?: AudioContext): void {
   const game = new Phaser.Game({
     ...BASE_CONFIG,
