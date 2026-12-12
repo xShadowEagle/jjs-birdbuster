@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
-import { BIRD_SCREEN_X, DEPTH, GAME_W, GAME_H, GROUND_Y, HINT_BLINK_MS, frameDt, RETRY_DELAY } from '../constants';
+import { BIRD_SCREEN_X, DEPTH, TILE, WIDE, GAME_W, GAME_H, GROUND_Y, HINT_BLINK_MS, frameDt, RETRY_DELAY } from '../constants';
 import Controls, { swingOf } from '../controls';
 import Player from '../entities/Player';
 import Pickups, { type Picked } from '../entities/Pickups';
-import Enemies, { stepped } from '../entities/Enemies';
+import Enemies, { stepped, type EnemySymbol } from '../entities/Enemies';
 import BossFight, { type BossStart } from '../entities/BossFight';
 import Rainbow from '../entities/Rainbow';
+import SledRide from '../entities/SledRide';
+import Chase from '../entities/Chase';
 import { birdFeedback, bossFeedback, hitFeedback } from '../entities/feedback';
 import type Boss from '../entities/enemies/Boss';
 import { LimeEvent, hookBoss } from '../entities/enemies/bossEvents';
@@ -14,20 +16,25 @@ import { musicAt } from '../story/music';
 import Track from '../track/Track';
 import Backdrop from '../world/Backdrop';
 import { veil } from '../world/veil';
+import Hillside from '../world/downhill';
+import Snowfall from '../world/snowfall';
 import Fx from '../fx';
 import { sfx } from '../audio/sfx';
 import { LEVELS, type LevelDef, type LevelId } from '../levels';
-import { GameEvent, LevelEvent, emitLevel, until, type SayEvent } from '../events';
+import { LevelEvent, emitLevel, until, type SayEvent } from '../events';
 import type { RunLine } from '../story/characters';
 import { playNext, playStep, type StepData } from '../story/flow';
 import { BIOMES } from '../world/biomes';
 import { SCENES } from './keys';
 import { keepAwake } from '../wake';
 import { textureOf, type ItemId } from '../items';
+import { pauseWhenAway, setWide } from '../orientation';
 import { fadeIn, leave } from './fade';
 import { UI } from '../ui/colors';
 import { iconOf } from '../ui/touch';
 import { Wall, Web } from '../entities/enemies/Barrier';
+import { Ramp } from '../entities/enemies/Snow';
+import type { Box } from '../geom';
 import type Enemy from '../entities/enemies/Enemy';
 
 export interface LevelData extends StepData {
@@ -50,6 +57,7 @@ export default class Level extends Phaser.Scene {
   started = false;
   collected = 0;
   lives = 0;
+  chase?: Chase;
   god = false;
 
   step = 0;
@@ -73,11 +81,22 @@ export default class Level extends Phaser.Scene {
   private lastPickup = -Infinity;
   private askedToCarry = 0;
   private readonly hinted = new Set<string>();
+  /** the world on screen, in its px: where what doesn't scroll goes (the camera zooms about its middle), and how much shows */
+  private screen!: Box;
+  private restarting = false;
+  private snowfall?: Snowfall;
+  private ride?: SledRide;
 
   constructor() { super(SCENES.Level); }
 
   /** seconds */
   get elapsed(): number { return this.runMs / 1000; }
+
+  /** px from the screen's left where the bird rides */
+  private get birdX(): number { return this.ride?.birdX ?? BIRD_SCREEN_X; }
+
+  /** a sled's flow meter, 0 to 1 */
+  get flow(): number { return this.ride?.flow ?? 0; }
 
   get birdRuns(): boolean { return this.phase === 'running' || this.phase === 'cleared'; }
 
@@ -90,6 +109,8 @@ export default class Level extends Phaser.Scene {
     layout: () => this.track.layout,
     pickups: () => this.pickups.all,
     drop: () => { if (this.def.goal) this.pickups.dropAhead(this.def.goal.item, this.player.x); },
+    /** an enemy standing on the ground at `x` */
+    spawn: (symbol: EnemySymbol, x: number) => this.enemies.spawn(symbol, x, GROUND_Y - TILE / 2),
   };
 
   init(data: LevelData): void {
@@ -118,35 +139,54 @@ export default class Level extends Phaser.Scene {
     playMusic(this, musicAt(this.step));
     expectMusic(this.def.rainbowMusic ?? musicAt(this.step + 1));
     const biome = BIOMES[this.def.biome];
-    this.backdrop = new Backdrop(this, biome);
+    this.restarting = false;
+    setWide(this.game, !!this.def.wide);
+    const zoom = this.def.wide ? WIDE.world : 1, { width: cw, height: ch } = this.scale.gameSize;
+    this.screen = { x: (cw - cw / zoom) / 2, y: (ch - ch / zoom) / 2, w: cw / zoom, h: ch / zoom };
+    const sx = this.screen.x, sy = this.screen.y;
+    this.cameras.main.setZoom(zoom);
+    this.backdrop = new Backdrop(this, biome, undefined, this.screen);
+    const hill = this.def.sled && new Hillside(this, this.def.sled.slope, this.screen.w / 2);
+    if (hill) {
+      // the slope repeats the top row on the right: no lights on it
+      const top = this.add.rectangle(sx, sy, this.screen.w, 1, biome.sky).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.backdrop + 1);
+      hill.layer(DEPTH.backdrop, [...this.backdrop.parts, top]);
+    }
     this.veil = veil(this, biome, DEPTH.veil);
     this.ceiling = biome.ceiling && this.add.tileSprite(0, 0, GAME_W, this.textures.get(biome.ceiling).getSourceImage().height, biome.ceiling)
       .setOrigin(0).setScrollFactor(0).setDepth(DEPTH.ceiling);
     this.controls = new Controls(this, this.def.verbs);
-    this.player = new Player(this, 48, GROUND_Y);
+    this.player = new Player(this, 48, GROUND_Y, this.def.sled);
     this.player.canStand = () => !this.track.hurts(this.player.standingBox());
     this.pickups = new Pickups(this, kind => textureOf(kind, this.collected));
-    this.enemies = new Enemies(this, { player: this.player, pickups: this.pickups, loot: only => this.loot(only) });
-    this.enemies.onSpawn = e => this.hintFirst(e);
-    this.track = new Track(this, biome, this.def.blocks, { pickups: this.pickups, enemies: this.enemies }, this.def.intro);
+    this.enemies = new Enemies(this, { player: this.player, pickups: this.pickups, loot: only => this.loot(only) }, this.screen.w);
+    const scenery = hill?.layer(DEPTH.ground), cover = hill?.layer(DEPTH.drift);
+    // a ramp is a kicker of the ground's snow: it slopes with the ground
+    this.enemies.onSpawn = e => { this.hintFirst(e); if (e instanceof Ramp) scenery?.add(e); };
+    this.track = new Track(this, biome, this.def.blocks, { pickups: this.pickups, enemies: this.enemies, scenery, cover }, this.def.intro);
     this.pickups.landOn(this.track.ground, this.track.platforms);
     this.bossFight = this.def.bosses && new BossFight(this, this.enemies, this.def.bosses, this.bossStart, s => emitLevel(this, LevelEvent.Boss, s), boss => this.onBoss(boss));
     this.fx = new Fx(this, () => this.clock);
     this.rainbow = new Rainbow(this, this.controls, this.player, this.fx);
     this.player.swing = swingOf(this.def.verbs) ?? 'peck';
-    birdFeedback(this, this.player, this.fx, this.rainbow, { lands: () => this.birdRuns });
+    birdFeedback(this, this.player, this.fx, this.rainbow, { lands: () => this.birdRuns, snowy: biome.snowy });
+    this.snowfall = biome.snowy ? new Snowfall(this, { back: DEPTH.decor - 0.5, front: DEPTH.fx + 1 }, this.screen) : undefined;
 
     this.physics.world.setBounds(0, -GAME_H, WORLD_W, GAME_H * 3);
     this.physics.world.setBoundsCollision(true, false, false, false);
     this.physics.add.collider(this.player, this.track.ground);
     this.physics.add.collider(this.player, this.track.platforms);
-    this.cameras.main.setBounds(0, 0, WORLD_W, GAME_H).startFollow(this.player, true, 1, 0, BIRD_SCREEN_X - GAME_W / 2, 0);
+    // a wide level shows more sky above the ground
+    this.cameras.main.setBounds(0, GAME_H - this.screen.h, WORLD_W, this.screen.h).startFollow(this.player, true, 1, 0, BIRD_SCREEN_X - this.screen.w / 2, 0);
+    this.ride = this.def.sled && new SledRide(this, this.def.sled, this.player, { enemies: this.enemies, track: this.track, fx: this.fx, snowfall: this.snowfall }, this.screen.w, () => this.clock);
+    this.chase = this.def.chase && new Chase(this, this.def.chase, { player: this.player, track: this.track, pickups: this.pickups, fx: this.fx }, this.screen.w);
     fadeIn(this, 200);
     this.track.update(0);
+    if (this.def.wide) this.touchApart();
 
-    const onHidden = () => this.pauseRun();
-    until(this, this.game.events, [[Phaser.Core.Events.HIDDEN, onHidden], [Phaser.Core.Events.BLUR, onHidden], [GameEvent.Blocked, onHidden]]);
+    pauseWhenAway(this, () => this.pauseRun());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      if (!this.restarting) setWide(this.game, false);
       this.anims.globalTimeScale = 1;   // the whole game's: left slowed, it would slow the next scenes
       this.controls.destroy();
     });
@@ -169,17 +209,26 @@ export default class Level extends Phaser.Scene {
       this.go();
       this.controls.dropThisFrame();
     }
-    this.player.step(this.controls, this.clock, this.birdRuns);
+    this.player.step(this.over && this.ride ? this.ride.autoRide() : this.controls, this.clock, this.birdRuns);
     this.controls.dashCooldown = this.player.dashCooldown(this.clock);
     if (this.started && !this.over) this.runMs += dt * 1000;
 
+    this.ride?.lookAhead(dt);
     // Where the camera will be this frame, not last frame's scrollX: what keeps pace with it shook when frames step physics unevenly.
-    const camLeft = Math.max(0, this.player.steppedX - BIRD_SCREEN_X);
+    const camLeft = Math.max(0, this.player.steppedX - Math.round(this.birdX));
     if (this.phase === 'running') {
       this.bossFight?.update(this.time.now, camLeft);   // real time: the waits between bosses were tuned through the finale's slow motion
       if (this.bossFight?.beaten) this.clear();
+      const chase = this.chase?.update(this.clock);
+      if (chase === 'caught') this.clear();
+      if (chase === 'gone') this.fail();
     }
     this.track.update(camLeft);
+    this.chase?.show(camLeft, this.birdX, dt, this.started);
+    if (this.snowfall) {
+      const p = this.player, speed = this.birdRuns ? p.speed : 0;
+      this.snowfall.update(dt, speed, !!this.def.sled && speed >= this.def.sled.max);
+    }
     this.pickups.update(camLeft);
     this.backdrop.update(camLeft, dt);
     if (this.ceiling) this.ceiling.tilePositionX = Math.round(camLeft);
@@ -189,16 +238,31 @@ export default class Level extends Phaser.Scene {
       for (const p of this.pickups.collect(this.player.body)) this.pickup(p);
       hitFeedback(this, this.fx, this.enemies.strikes(this.player, this.rainbow, this.clock, camLeft));
       const bird = this.player.box;
+      if (this.ride && this.phase === 'running') { this.ride.boinkOff(bird); this.ride.plow(bird); }
       const hit = this.enemies.update(stepped(this), camLeft, this.birdRuns, bird) || this.track.hurts(bird);
       if (hit && this.phase === 'running') this.hurt();
       if (this.player.y > GAME_H + 64) this.fall();
     }
+    // also on its own after the clear, throwing up snow
+    if (this.ride && this.birdRuns && !this.player.dead) this.ride.sledOn();
+    this.ride?.noteFeet();
+  }
+
+  /** On a wide level, the touch buttons on a camera of their own, as big as anywhere else; the main one doesn't draw them. */
+  private touchApart(): void {
+    const { width, height } = this.scale.gameSize, drawn = this.controls.drawn;
+    const touch = this.cameras.add(0, 0, width, height).setZoom(WIDE.canvas).setOrigin(0, 0);
+    this.cameras.main.ignore(drawn);
+    touch.ignore(this.children.list.filter(o => !drawn.includes(o)));
+    until(this, this.events, [[Phaser.Scenes.Events.ADDED_TO_SCENE, (o: Phaser.GameObjects.GameObject) => touch.ignore(o)]]);
+    this.controls.zoom = WIDE.canvas;
   }
 
   hurt(): void {
-    if (!this.lives || this.player.dead || this.over || this.clock < this.invulnUntil || this.bossFight?.allDown) return;
+    if (!this.canBeHurt || this.player.dead || this.over || this.clock < this.invulnUntil || this.bossFight?.allDown) return;
     if (this.player.dashing(this.clock)) return;
-    if (!this.god && this.loseLife() === 'failed') return;
+    if (!this.god && this.setback('hit') === 'failed') return;
+    this.ride?.crash();
     this.invulnUntil = this.clock + INVULN_MS;
     this.player.hurt(this.clock, INVULN_MS);
     sfx.hurt();
@@ -223,6 +287,7 @@ export default class Level extends Phaser.Scene {
   }
 
   restartStage(): void {
+    this.restarting = true;
     this.scene.restart({ id: this.id, step: this.step } satisfies LevelData);
   }
 
@@ -246,8 +311,11 @@ export default class Level extends Phaser.Scene {
     return this.askedToCarry++ % (goal.oneIn ?? 1) === 0;
   }
 
+  /** with hearts, or the chase's lead */
+  private get canBeHurt(): boolean { return this.lives > 0 || !!this.chase; }
+
   private go(): void {
-    if (this.started && this.lives) { this.invulnUntil = this.clock + INVULN_MS; this.player.blink(INVULN_MS); }
+    if (this.started && this.canBeHurt) { this.invulnUntil = this.clock + INVULN_MS; this.player.blink(INVULN_MS); }
     this.phase = 'running';
     this.started = true;
     emitLevel(this, LevelEvent.Go);
@@ -259,6 +327,8 @@ export default class Level extends Phaser.Scene {
     sfx.pickup(this.streak);
     this.fx.sparkle(image.x, image.y);
     this.tweens.add({ targets: image, y: image.y - 14, alpha: 0, scale: 1.8, angle: 0, duration: 260, ease: 'Quad.out', onComplete: () => image.destroy() });
+    const chase = this.def.chase;
+    if (chase && kind === chase.item) { this.ride?.burst(); return; }
     const goal = this.def.goal;
     if (!goal || kind !== goal.item) return;
 
@@ -275,6 +345,7 @@ export default class Level extends Phaser.Scene {
 
   private clear(): void {
     this.phase = 'cleared';
+    this.ride?.finish();
     this.endedAt = this.time.now;
     sfx.clear();
     this.fx.burst(this.player.x + 40, this.player.y - 30);
@@ -301,7 +372,7 @@ export default class Level extends Phaser.Scene {
     }
     sfx.gift();
     this.cameras.main.flash(180, 255, 255, 255);
-    emitLevel(this, LevelEvent.Banner, { title: 'boss.orb.got', text: 'boss.orb.name', icon: 'fx.orb', ms: 2800 });
+    emitLevel(this, LevelEvent.Banner, { text: 'boss.orb.name', icon: 'fx.orb', ms: 2800 });
   }
 
   private finishingBlow(): void {
@@ -322,13 +393,23 @@ export default class Level extends Phaser.Scene {
 
   private jjSays(text: RunLine, ms: number): void {
     const cam = this.cameras.main, x = Math.round(this.player.x - cam.scrollX), feet = Math.round(this.player.y - cam.scrollY);
-    emitLevel(this, LevelEvent.Say, { text, x, top: feet - 40, bottom: feet, ms });
+    emitLevel(this, LevelEvent.Say, { text, at: { x, top: feet - 40, bottom: feet }, ms });
+  }
+
+  /** a heart, or the chase's lead */
+  private setback(kind: 'hit' | 'fall'): 'failed' | 'continues' {
+    emitLevel(this, LevelEvent.Setback);
+    if (!this.chase) return this.loseLife();
+    return this.chase.setback(kind) ? this.fail() : 'continues';
   }
 
   private loseLife(): 'failed' | 'continues' {
     this.lives--;
     emitLevel(this, LevelEvent.Lives, { lives: this.lives });
-    if (this.lives > 0) return 'continues';
+    return this.lives > 0 ? 'continues' : this.fail();
+  }
+
+  private fail(): 'failed' {
     this.phase = 'failed';
     this.endedAt = this.time.now;
     this.player.hurt(this.clock, 0);
@@ -343,7 +424,7 @@ export default class Level extends Phaser.Scene {
     this.player.die();
     this.cameras.main.shake(150, 0.01);
     this.time.delayedCall(700, () => {
-      if (!this.over && this.lives && !this.god && this.loseLife() === 'failed') return;
+      if (!this.over && this.canBeHurt && !this.god && this.setback('fall') === 'failed') return;
       this.respawn(this.track.respawnX(x));
     });
   }

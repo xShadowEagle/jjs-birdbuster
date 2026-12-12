@@ -4,9 +4,12 @@ import type { RunLine } from './story/characters';
 import type { TextKey } from './texts/en';
 import type { ImageKey, SheetKey } from './assets/manifest';
 import type { BossState } from './entities/BossFight';
+import type { Anchor } from './ui/SpeechBubble';
 
 export const LevelEvent = {
   Pickup: 'pickup',
+  /** hit or fallen: a heart lost, or the chase pulling away */
+  Setback: 'setback',
   Lives: 'lives',
   Fail: 'fail',
   Boss: 'boss',
@@ -22,18 +25,21 @@ export const LevelEvent = {
 export const GameEvent = {
   Blocked: 'game-blocked',
   Unblocked: 'game-unblocked',
+  /** the game's size changed: upright, wide or back */
+  Reshaped: 'game-reshaped',
 } as const;
 
 /** x/y: screen px */
 export interface PickupEvent { item: ItemId; count: number; goal: number; x: number; y: number }
 export interface LivesEvent { lives: number }
 export interface ClearEvent { time: number }
-export interface BannerEvent { title: TextKey; text: TextKey; icon: ImageKey | SheetKey; ms: number }
-/** x (the speaker's middle), top and bottom: screen px */
-export interface SayEvent { text: RunLine; x: number; top: number; bottom: number; ms: number }
+export interface BannerEvent { text: TextKey; icon: ImageKey | SheetKey; ms: number }
+/** `at`: the speaker, in screen px, or 'top': docked at the screen's top */
+export interface SayEvent { text: RunLine; at: Anchor | 'top'; ms: number }
 
 export interface LevelEvents {
   [LevelEvent.Pickup]: [PickupEvent];
+  [LevelEvent.Setback]: [];
   [LevelEvent.Lives]: [LivesEvent];
   [LevelEvent.Fail]: [];
   [LevelEvent.Boss]: [BossState | null];

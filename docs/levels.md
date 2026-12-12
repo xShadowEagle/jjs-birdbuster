@@ -27,3 +27,14 @@ The three rivals come one after another (`BossFight`), each a `Boss` (`src/entit
 - **Teal** (`Teal.ts`): Attacks. Only her own feathers, cleaved back, hurt her, and her volleys ramp with the hits she takes (`VOLLEYS`).
 - **Lime** (`Lime.ts`): The dash, in three parts, which the development sidebar can start each of (Lime-P1, -P2, -P3). P2 hands the bird the rainbow powers (`Rainbow`), and in P3 only those hurt her.
 - **Touch Hint:** Until a boss is first hurt, the touch button that answers it wears a blinking gold ring while the boss is open (`Boss.openTo`): attack while Gray is stuck and while Teal throws a volley (until its last feather is down), and dash while Lime charges in P1. There's no ring on a keyboard, and a restart shows it again.
+
+## Christmas Chapter
+Its levels are **The Chase** (`chase`) and **The Way Home** (`home`), a song level (docs/stack.md, section Song). The chapter can be played without the birthday story, so the chase needs nothing but the jump.
+- **Chase:** Instead of a goal and hearts, a jingle runs ahead (`LevelDef.chase`). Its lead shrinks while the sled is faster, and a hit or a fall adds to it. With no lead left the level clears, and at `escape` it fails.
+- **Sled:** It speeds up by itself to its cruise (`LevelDef.sled`), and only boosts and ice take it past. The jingle goes at the sled's starting speed, so any speed above that catches up.
+- **Boosts & Bursts:** A bounce off a snowman or a snowball (a boink) and a ramp are boosts: they add speed and fill the flow meter. Once it's full, or at once for a golden bauble, the sled bursts and smashes what it runs into for a while.
+- **Boink:** It reaches a little further than what crashes the sled (`BOINK`), since a snowball rolls into the bird in the same frame. After a crash the snowman is harmless, or the crash's hop would end in a boink.
+- **Spacing:** Snowmen in a row stand so that one bounce at the cruise carries to the next head. The block checker tries every block at the sled's starting and top speeds.
+- **Baubles:** They're rare (`lone` and `bearing` in `ITEMS`): in about one block in six, never in the intro, and at least a screen apart.
+- **Flo in the Snow:** Once a ride, when half the lead is gone, a block comes with only Flo in a snowman on it (`halfway`). Bouncing off him bursts the sled, and a burst doesn't smash him.
+- **Way Home:** JJ sings Silent Night, and Bobo sneezes twice, each time in a rest.

@@ -1,7 +1,7 @@
 # Design
 
 ## Pitch
-A sidescrolling autorunner: the bird runs at one constant speed, and the player only times moves. Each biome teaches one new move and one new obstacle (docs/levels.md).
+A sidescrolling autorunner: the bird runs at one constant speed, and the player only times moves. Each biome teaches one new move and one new obstacle (docs/levels.md). The Christmas chapter plays differently: on its sled the speed is what the player builds up, with a lead to catch instead of hearts, and its second level is a song.
 
 ## Feel
 The game should be easy to pick up and fair when it gets hard.

@@ -1,10 +1,11 @@
 import { EN } from '../texts/en';
 import type Phaser from 'phaser';
-import { CHAPTER_IDS, FLOW, chapterSteps, firstStep, restartAt, type FlowScene } from '../story/flow';
+import { CHAPTER_IDS, FLOW, chapterSteps, firstStep, nameOf, restartAt, type FlowScene } from '../story/flow';
 import { LEVELS, type LevelId } from '../levels';
 import { LIME_PARTS, type LimePart } from '../entities/enemies/Lime';
 import { SCENES } from '../scenes/keys';
 import type Level from '../scenes/Level';
+import type Song from '../scenes/Song';
 import { css, UI } from '../ui/colors';
 import { isTouchScreen } from '../device';
 import { autopilot, holdCutscene, holdLevel, playLevels, progress, release, runChecks, type Check, type LevelRun } from './playtest';
@@ -36,10 +37,13 @@ declare global {
 
 const idName = (id: string) => id.split('-').map(w => (/^l\d$/.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1))).join('-');
 
-function activeLevel(): Level | null {
-  const l = game.scene.getScene(SCENES.Level) as Level;
-  return l && (l.sys.isActive() || l.sys.isPaused()) ? l : null;
+function active<S extends Phaser.Scene>(key: string): S | null {
+  const s = game.scene.getScene<S>(key);
+  return s && (s.sys.isActive() || s.sys.isPaused()) ? s : null;
 }
+
+const activeLevel = () => active<Level>(SCENES.Level);
+const activeSong = () => active<Song>(SCENES.Song);
 
 function activeKeys(): string[] {
   return game.scene.getScenes(false).filter(s => s.sys.isActive() || s.sys.isPaused()).map(s => s.scene.key);
@@ -47,7 +51,7 @@ function activeKeys(): string[] {
 
 /** -1: not in the story */
 function currentStep(): number {
-  const keys = activeKeys(), key = [SCENES.Level, SCENES.Cutscene, SCENES.Credits].find(k => keys.includes(k));
+  const keys = activeKeys(), key = [SCENES.Level, SCENES.Song, SCENES.Cutscene, SCENES.Credits].find(k => keys.includes(k));
   return key ? game.scene.getScene<FlowScene>(key).step : -1;
 }
 
@@ -150,7 +154,8 @@ export function initDevSidebar(g: Phaser.Game): void {
     const box = chapters.length > 1 ? section(idName(c)) : jump;
     return chapterSteps(c).map((s, k) => {
       const i = firstStep(c) + k;
-      const name = s.kind === 'level' ? `${idName(s.id)} · ${EN[LEVELS[s.id].name]}` : s.kind === 'cutscene' ? `Cutscene · ${idName(s.id)}` : 'Credits';
+      const name = s.kind === 'cutscene' ? `Cutscene · ${idName(s.id)}` : s.kind === 'credits' ? 'Credits'
+        : `${s.kind === 'song' ? 'Song' : idName(s.id)} · ${EN[nameOf(s.id)]}`;
       return button(box, `${String(i).padStart(2)} ${name}`, () => restartAt(game, i), true);
     });
   });
@@ -167,7 +172,7 @@ export function initDevSidebar(g: Phaser.Game): void {
   });
 
   const level = section('Level');
-  button(level, 'Clear', () => activeLevel()?.dev.clear());
+  button(level, 'Clear', () => { activeLevel()?.dev.clear(); activeSong()?.dev.clear(); });
   button(level, 'Restart', () => activeLevel()?.restartStage());
   button(level, 'Hurt', () => activeLevel()?.hurt());
   button(level, 'Drop Item', () => activeLevel()?.dev.drop());

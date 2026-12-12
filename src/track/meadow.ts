@@ -2,7 +2,7 @@ import type { Block } from './symbols';
 
 // The block format: rows from the top down; the last string is row 1, just above the (implicit) ground.
 // Shorter rows are padded with '.'. The symbols: track/symbols.ts.
-// Reach at the PLAYER constants (runSpeed 145, about 9 tiles/s, jump -320, gravity 900, glide cap 40):
+// Reach at the PLAYER and RUN_JUMP constants (runSpeed 145, about 9 tiles/s, jump -320, gravity 900, glide cap 40):
 //   running on ground or a platform collects rows +1 and +2 above it (so ground feathers start at row 3)
 //   a full jump collects up to row +5, apex ~3 cols after takeoff, lands ~6.5 cols after
 //   a double jump near the apex collects up to row +8

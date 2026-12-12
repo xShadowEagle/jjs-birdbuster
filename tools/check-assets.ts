@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { pngSize } from './art/lib/png.ts';
 import { filesUnder } from './files.ts';
 import { ANIMS, IMAGES, MUSIC, PAGE_IMAGES, SHEETS } from '../src/assets/manifest.ts';
+import { HELD_BEATS, SNEEZE_LEAD, SONGS, TUNES, chartOf } from '../src/songs.ts';
 
 const DIR = 'public/assets/';
 const errors: string[] = [];
@@ -33,7 +34,24 @@ for (const [key, a] of Object.entries(ANIMS)) {
   const bad = a.frames.filter(f => f >= (frames[a.sheet] ?? Infinity));
   if (bad.length) errors.push(`anim '${key}' uses frame ${bad.join(', ')} but '${a.sheet}' has ${frames[a.sheet]}`);
 }
-for (const track of new Set(Object.values(MUSIC))) for (const ext of ['ogg', 'mp3']) need(`music/${track}.${ext}`, `music '${track}'`);
+for (const track of new Set(Object.values(MUSIC))) {
+  // the synth plays a tune: no files, but its bars must add up
+  if (track in TUNES) { try { chartOf(TUNES[track as keyof typeof TUNES]); } catch (e) { errors.push(`tune '${track}': ${(e as Error).message}`); } continue; }
+  for (const ext of ['ogg', 'mp3']) need(`music/${track}.${ext}`, `music '${track}'`);
+}
+
+// a song level's bars must add up too, and its sneezes come in rests
+for (const [id, song] of Object.entries(SONGS)) {
+  try {
+    const { beats, notes } = chartOf(song);
+    for (const at of song.sneezes) {
+      const breath = at - (SNEEZE_LEAD * song.bpm) / 60, during = notes.find(n => n.at <= at && n.at + Math.min(n.beats, HELD_BEATS) > breath);
+      if (at >= beats) errors.push(`song '${id}': its sneeze on beat ${at} comes after its ${beats} beats`);
+      if (during) errors.push(`song '${id}': its sneeze on beat ${at}, with a breath from ${breath.toFixed(1)}, meets the note on beat ${during.at}`);
+    }
+    if (song.sneezes.some((at, i) => i > 0 && at <= song.sneezes[i - 1])) errors.push(`song '${id}': its sneezes aren't in order`);
+  } catch (e) { errors.push(`song '${id}': ${(e as Error).message}`); }
+}
 
 const unlisted = filesUnder(DIR)
   .filter(f => /\.[a-z0-9]+$/i.test(f) && !listed.has(f));

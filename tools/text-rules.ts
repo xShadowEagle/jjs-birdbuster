@@ -2,11 +2,12 @@ import { EN, type TextKey } from '../src/texts/en.ts';
 import { PLACEHOLDER, TODO } from '../src/language.ts';
 import { missingGlyphs, parseStrikes, wrapText } from '../src/ui/font.ts';
 import { CUTSCENES } from '../src/story/cutscenes/index.ts';
+import { saysOf } from '../src/story/cutscene.ts';
 import { BUBBLE } from '../src/constants.ts';
 import { RUN_LINES, type CharacterId, type RunLine } from '../src/story/characters.ts';
 
 export const SPEAKERS = new Map<TextKey, CharacterId>([
-  ...Object.values(CUTSCENES).flatMap(c => c.beats.flatMap(b => ('say' in b ? [[b.text, b.say] as const] : []))),
+  ...Object.values(CUTSCENES).flatMap(c => c.beats.flatMap(saysOf).map(s => [s.text, s.say] as const)),
   ...(Object.keys(RUN_LINES) as RunLine[]).map(k => [k, RUN_LINES[k]] as const),
 ]);
 

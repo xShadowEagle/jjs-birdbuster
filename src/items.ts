@@ -8,8 +8,10 @@ interface Item {
   many: TextKey;
   carried?: boolean;
   plant?: ImageKey;
-  /** the share of its plants that bear one, 0 to 1 (default 1) */
+  /** the share of its spots that get one, 0 to 1 (default 1): its plants still grow at all of them */
   bearing?: number;
+  /** few and far between: one spot a block at most may get it (that one by `bearing`), none in the intro, and none closer than `apart` px after the last */
+  lone?: { apart: number };
 }
 
 const DEFS = {
@@ -18,6 +20,7 @@ const DEFS = {
   firefly: { texture: 'item.firefly', one: 'item.firefly.one', many: 'item.firefly.many', carried: true },
   coconut: { texture: 'item.coconut', one: 'item.coconut.one', many: 'item.coconut.many', carried: true },
   key: { texture: RIVAL_IDS.map(r => `item.key.${r}` as const), one: 'item.key.one', many: 'item.key.many', carried: true },
+  bauble: { texture: 'item.bauble', one: 'item.bauble.one', many: 'item.bauble.many', bearing: 1 / 6, lone: { apart: 600 } },
 } satisfies Record<string, Item>;
 
 export type ItemId = keyof typeof DEFS;

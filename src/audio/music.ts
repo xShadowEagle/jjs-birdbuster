@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { MUSIC, musicUrls, type MusicKey, type MusicTrack } from '../assets/manifest';
 import { MAX_FRAME_MS } from '../constants';
 import { webAudio } from './sfx';
+import { renderTune } from './tune';
+import { TUNES, type TuneDef } from '../songs';
 
 // On the game's sound manager, not a scene's, so a track plays on across scenes.
 
@@ -17,15 +19,30 @@ let next: MusicTrack | null = null;
 const fadingOut = new Set<Sound>();
 const files = new Map<MusicTrack, Promise<ArrayBuffer>>();
 const decoding = new Map<MusicTrack, Promise<void>>();
+const tuneOf = (track: MusicTrack): TuneDef | undefined => (TUNES as Partial<Record<MusicTrack, TuneDef>>)[track];
+/** made once and kept: making one takes seconds */
+const made = new Map<MusicTrack, Promise<AudioBuffer>>();
 
 export function initMusic(g: Phaser.Game): void {
   game = g;
   g.events.on(Phaser.Core.Events.STEP, (_: number, delta: number) => fade(Math.min(delta, MAX_FRAME_MS)));
 }
 
-/** One after another, so each is there before the story gets to it. */
+/** The files one after another, so each is there before the story gets to it; the tunes meanwhile, as they need no network. */
 export async function preloadMusic(keys: MusicKey[]): Promise<void> {
-  for (const key of keys) if (!game?.cache.audio.exists(MUSIC[key])) await file(MUSIC[key]).catch(() => undefined);
+  const audio = webAudio(game), tracks = keys.map(k => MUSIC[k]);
+  for (const track of tracks) if (tuneOf(track) && audio) void madeTune(audio, track).catch(() => undefined);
+  for (const track of tracks) if (!tuneOf(track) && !game?.cache.audio.exists(track)) await file(track).catch(() => undefined);
+}
+
+function madeTune(audio: Phaser.Sound.WebAudioSoundManager, track: MusicTrack): Promise<AudioBuffer> {
+  let m = made.get(track);
+  if (!m) {
+    m = renderTune(tuneOf(track)!, audio.context.sampleRate);
+    m.catch(() => made.delete(track));
+    made.set(track, m);
+  }
+  return m;
 }
 
 export function playMusic(scene: Phaser.Scene, key: MusicKey): void {
@@ -36,11 +53,19 @@ export function playMusic(scene: Phaser.Scene, key: MusicKey): void {
   const audio = webAudio(game);
   if (scene.cache.audio.exists(track)) start(track);
   else if (audio) void decoded(audio, track).then(() => { if (wanted === track) start(track); }, () => undefined);
-  else {
+  // without Web Audio a tune can't be made: silence
+  else if (!tuneOf(track)) {
     scene.load.audio(track, musicUrls(track));
     scene.load.once(`${Phaser.Loader.Events.FILE_KEY_COMPLETE}audio-${track}`, () => { if (wanted === track) start(track); });
     if (!scene.load.isLoading()) scene.load.start();
   }
+  release();
+}
+
+/** Quiet, for a scene that makes its own music. */
+export function stopMusic(): void {
+  wanted = null;
+  fadeOutCurrent();
   release();
 }
 
@@ -69,11 +94,11 @@ function decoded(audio: Phaser.Sound.WebAudioSoundManager, track: MusicTrack): P
   if (cache.exists(track)) return Promise.resolve();
   let d = decoding.get(track);
   if (!d) {
-    d = file(track).then(data => new Promise<void>((resolve, reject) => {
+    d = (tuneOf(track) ? madeTune(audio, track) : file(track).then(data => new Promise<AudioBuffer>((resolve, reject) => {
       if (!needed(track)) { reject(new Error('not needed any more')); return; }
       // a copy: decoding empties the buffer it's given
-      audio.context.decodeAudioData(data.slice(0), buffer => { cache.add(track, buffer); release(); resolve(); }, reject);
-    })).finally(() => decoding.delete(track));
+      audio.context.decodeAudioData(data.slice(0), resolve, reject);
+    }))).then(buffer => { cache.add(track, buffer); release(); }).finally(() => decoding.delete(track));
     decoding.set(track, d);
   }
   return d;

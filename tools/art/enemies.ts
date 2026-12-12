@@ -1,6 +1,7 @@
-import { ascii, type Img } from './lib/pixels.ts';
-import { asciiImage, sheet } from './lib/assets.ts';
-import { OUTLINE, COCONUT, PLUMAGE } from './palette.ts';
+import { ascii, at, stack, type Img } from './lib/pixels.ts';
+import { asciiImage, image, sheet } from './lib/assets.ts';
+import { noise, segDist } from './lib/shapes.ts';
+import { OUTLINE, COCONUT, FLO_COLORS, PLUMAGE, SNOW } from './palette.ts';
 import { RIVAL_IDS } from '../../src/rivals.ts';
 
 /** Faces right: the game flips it. */
@@ -613,7 +614,82 @@ const FAE_SPARK = [
   '.........',
 ];
 
+const SNOWMAN = { coal: 0x2a2a3a, button: 0x4a4a5a, carrot: 0xff8a2a, carrotDark: 0xc8601a, scarf: 0xd8283a, scarfDark: 0x9a1828, twig: 0x6a4a2a, twigDark: 0x4a321c, hatLit: 0x4a4a62, holly: 0x2a8a4a, berry: 0xe8283a };
+
+/** a ball of snow lit from the top left, `r` px, in 4 tones */
+const snowBall = (px: number, py: number, cx: number, cy: number, r: number): number | null => {
+  const d = Math.hypot(px - cx, py - cy);
+  if (d > r) return null;
+  const k = (px - cx + (py - cy)) / r;
+  if (d > r - 1.2 && k > 0.2) return SNOW.deep;
+  return k > 0.8 ? SNOW.deep : k > 0.35 ? SNOW.shade : k > -0.3 ? SNOW.mid : SNOW.lit;
+};
+/** [x0, y0, x1, y1] each: thin twigs, darker where they point down */
+const twigs = (px: number, py: number, segs: number[][]): number | null => {
+  for (const [x0, y0, x1, y1] of segs) if (segDist(px, py, x0, y0, x1, y1) < 0.65) return y1 < y0 ? SNOWMAN.twig : SNOWMAN.twigDark;
+  return null;
+};
+
+/** Flo hiding in one: his head, letters as in FLO_COLORS (h: its shine). */
+const FLO_IN_SNOW = [
+  '...kkkkk...',
+  '..khhkkkk..',
+  '.khhkkkkkk.',
+  '.kkkkkkkkk.',
+  '.sssssssss.',
+  '.rrrsssrrr.',
+  'nsewsssewsn',
+  'nssssnssssn',
+  'nbbsssssbbn',
+  '.bbbbbbbbb.',
+  '.bbbmmmbbb.',
+  '..bbbbbbb..',
+];
+const floInSnow = ascii(FLO_IN_SNOW, { ...FLO_COLORS, h: 0xfbe6d0 });
+
+/** Faces left, toward the bird. */
+const snowmanHead = (x: number, y: number) => {
+  const S = SNOWMAN;
+  if (y === 4 && (x === 10 || x === 13)) return S.coal;
+  if (y === 6 && x >= 4 && x <= 10) return S.carrot;
+  if (y === 7 && x >= 8 && x <= 10) return S.carrotDark;
+  if ((y === 9 && (x === 10 || x === 14)) || (y === 10 && x >= 11 && x <= 13)) return S.coal;
+  return null;
+};
+const snowmanBody = (x: number, y: number) => {
+  const px = x + 0.5, py = y + 0.5, S = SNOWMAN;
+  if ((x === 12 || x === 13) && (y === 16 || y === 20 || y === 25)) return x === 12 ? S.coal : S.button;
+  const arms = twigs(px, py, [[7, 17, 1.5, 11], [3, 13, 0.5, 13.5], [3, 13, 2.5, 9.5], [18, 17, 24.5, 11], [22.5, 13, 25, 13.5], [22.5, 13, 23, 9.5]]);
+  if (arms) return arms;
+  if (y >= 11 && y <= 12 && Math.abs(px - 12.5) < 7) return x > 15 ? S.scarfDark : S.scarf;
+  if (x >= 16 && x <= 17 && y >= 12 && y <= 18) return y === 18 ? (x % 2 ? S.scarf : null) : x === 17 ? S.scarfDark : S.scarf;
+  return snowBall(px, py, 12.5, 27, 9.6) ?? snowBall(px, py, 12.5, 16.8, 7.2);
+};
+
+const snowmanHat = (x: number, y: number) => {
+  const S = SNOWMAN;
+  if (y >= 1 && y <= 5 && x >= 4 && x <= 11) return y === 4 ? S.scarf : x === 11 ? S.hatLit : S.coal;
+  if (y === 6 && x >= 1 && x <= 14) return x >= 12 ? S.hatLit : S.coal;
+  if ((y === 3 && x === 3) || (y === 2 && x === 2)) return S.holly;
+  if (y === 3 && x === 2) return S.berry;
+  return null;
+};
+
+/** It rolls: the code turns it. */
+const SNOWBALL_R = 21.8;
+const snowball = (x: number, y: number) => {
+  const c = SNOWBALL_R + 1.2, px = x + 0.5, py = y + 0.5;
+  const b = snowBall(px, py, c, c, SNOWBALL_R);
+  if (b === null) return null;
+  if (Math.hypot(px - (c - 8), py - (c - 8)) < 3) return 0xffffff;
+  return b === SNOW.mid && noise(x >> 1, y >> 1) > 0.9 ? SNOW.shade : b;
+};
+
 export function makeEnemies(out: Img[]): void {
+  image(out, 'enemy.snowman', 26, 37, stack(snowmanHead, snowmanBody, (x, y) => snowBall(x + 0.5, y + 0.5, 12.5, 6.4, 5.4)), OUTLINE);
+  image(out, 'enemy.snowman_flo', 26, 37, stack(at(floInSnow, 7, 1), snowmanBody), OUTLINE);
+  image(out, 'enemy.snowman_hat', 16, 9, snowmanHat, OUTLINE);
+  image(out, 'enemy.snowball', 46, 46, snowball, OUTLINE);
   sheet(out, 'enemy.rogue', ROGUE_FRAMES.map(rows => ascii(rows, ROGUE_COLORS)), OUTLINE);
   asciiImage(out, 'enemy.rogue_knife', KNIFE, ROGUE_COLORS, OUTLINE);
   const kaktu = [...KAKTU_FRAMES, ...KAKTU_FRAMES.map((rows, i) => litKaktu(rows, KAKTU_BELLY, 10, KAKTU_BELLY_TOP[i]))];

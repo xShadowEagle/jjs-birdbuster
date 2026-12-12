@@ -18,6 +18,7 @@ export const SOUND_GROUPS: [string, SoundEntry[]][] = [
   ]],
   ['Hits', [['Bonk', TONES.bonk], ['Clang', TONES.clang], ['Hurt', TONES.hurt]]],
   ['Bosses', [['Pound', TONES.pound], ['Ting', TONES.ting], ['Burst', TONES.burst], ['Gift', TONES.gift]]],
+  ['Christmas', [['Jingle', () => TONES.jingle()], ['Boink', TONES.boink], ['SneezeIn', TONES.sneezeIn], ['Sneeze', TONES.sneeze], ['Purr', TONES.purr], ['Mrrp', TONES.mrrp]]],
   ['Items / End', [['Pickup', () => TONES.pickup()], ['Pickups', () => repeat(6, 0.12, TONES.pickup)], ['Clear', TONES.clear], ['Fail', TONES.fail]]],
   ['Menu / Story', [
     ['Click', TONES.click], ['Pop', TONES.pop], ['Whoosh', TONES.whoosh],

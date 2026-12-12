@@ -6,6 +6,7 @@ import { UI } from './colors';
 import { sfx } from '../audio/sfx';
 import type { Character } from '../story/characters';
 import { t } from '../language';
+import { overlaps, type Box } from '../geom';
 
 const { w: W, pad: PAD, portrait: PORTRAIT } = BUBBLE;
 export const CPS = 45;
@@ -19,15 +20,19 @@ const TAIL = 7;
 const TAG_UP = 10;
 const MIN_Y = 12, MIN_Y_ABOVE = 16;
 const GAP_SKY = 10, GAP_BELOW = 12;
+/** docked at the top: under the HUD's bars */
+const DOCK_TOP = 38;
 const ON_GROUND = 4, BESIDE = 8;
 
 interface KeepOut { left: number; bottom: number }
-interface Placement { x: number; y: number; h: number; above: boolean }
+/** `tailX`: where its tail points from, none when it's docked */
+interface Placement { x: number; y: number; h: number; above: boolean; tailX?: number }
 
 const textH = (lines: number) => (lines - 1) * LINE_H + FONT_H;
+const bubbleH = (lines: number) => Math.max(PORTRAIT, textH(lines)) + PAD * 2;
 
-function placeBubble(lines: number, at: Anchor, heads: Anchor[], keepOut?: KeepOut): Placement {
-  const h = Math.max(PORTRAIT, textH(lines)) + PAD * 2;
+function placeBubble(lines: number, at: Anchor, heads: Anchor[], emotes: readonly Box[], keepOut?: KeepOut): Placement {
+  const h = bubbleH(lines);
   let x = Phaser.Math.Clamp(Math.round(at.x - W / 2), EDGE, GAME_W - W - EDGE);
   const grounded = (o: Anchor) => o.bottom >= GROUND_Y - ON_GROUND;
   const under = heads.filter(o => grounded(o) && o.x > x - BESIDE && o.x < x + W + BESIDE).map(o => o.top);
@@ -36,9 +41,16 @@ function placeBubble(lines: number, at: Anchor, heads: Anchor[], keepOut?: KeepO
     : Math.round(at.top - h - GAP_SKY);
   const above = yAbove >= MIN_Y_ABOVE;
   const yBelow = Math.min(at.bottom + GAP_BELOW, GAME_H - h - EDGE, ...under.map(top => top - EMOTE_ROOM - h));
-  const y = above ? yAbove : Math.round(Math.max(at.bottom + 2, yBelow, MIN_Y));
+  let y = above ? yAbove : Math.round(Math.max(at.bottom + 2, yBelow, MIN_Y));
+  // up, clear of emotes still showing
+  for (const e of emotes) if (above && overlaps(e, { x, y, w: W, h })) y = Math.max(MIN_Y_ABOVE, Math.round(e.y - TAIL - h));
   if (keepOut && y - TAG_UP < keepOut.bottom && x + W > keepOut.left) x = Math.max(EDGE, keepOut.left - W - 2);
-  return { x, y, h, above };
+  return { x, y, h, above, tailX: at.x };
+}
+
+function dockBubble(lines: number, at: 'top' | 'bottom'): Placement {
+  const h = bubbleH(lines);
+  return { x: Math.round((GAME_W - W) / 2), y: at === 'top' ? DOCK_TOP : GAME_H - h - EDGE, h, above: true };
 }
 
 export class SpeechBubble {
@@ -65,7 +77,8 @@ export class SpeechBubble {
 
   get typing(): boolean { return this.shown < this.total; }
 
-  say(who: Character, text: string, at: Anchor, heads: Anchor[] = []): Promise<void> {
+  /** `at` 'top' or 'bottom': docked there, without a tail */
+  say(who: Character, text: string, at: Anchor | 'top' | 'bottom', heads: Anchor[] = [], emotes: readonly Box[] = []): Promise<void> {
     this.clear();
     const { plain, struck } = parseStrikes(text);
     this.full = wrapText(plain, BUBBLE.textW);
@@ -75,19 +88,21 @@ export class SpeechBubble {
       p += line.length + 1; // a line break drops the space it was at
       return flags;
     });
-    this.build(who, at, placeBubble(this.full.length, at, heads, this.keepOut));
+    this.build(who, typeof at === 'string' ? dockBubble(this.full.length, at) : placeBubble(this.full.length, at, heads, emotes, this.keepOut));
     return this.typeOut(who.voice);
   }
 
-  private build(who: Character, at: Anchor, { x, y, h, above }: Placement): void {
+  private build(who: Character, { x, y, h, above, tailX }: Placement): void {
     const s = this.scene, g = s.add.graphics();
-    const tx = Phaser.Math.Clamp(Math.round(at.x), x + 10, x + W - 10);
+    const tx = tailX === undefined ? undefined : Phaser.Math.Clamp(Math.round(tailX), x + 10, x + W - 10);
     const [ty0, ty1] = above ? [y + h - 1, y + h + TAIL] : [y + 1, y - TAIL];
-    g.fillStyle(UI.panel, 0.94).fillTriangle(tx - 5, ty0, tx + 5, ty0, tx, ty1);
-    g.lineStyle(1, UI.text, 0.7).lineBetween(tx - 5, ty0, tx, ty1).lineBetween(tx + 5, ty0, tx, ty1);
+    if (tx !== undefined) {
+      g.fillStyle(UI.panel, 0.94).fillTriangle(tx - 5, ty0, tx + 5, ty0, tx, ty1);
+      g.lineStyle(1, UI.text, 0.7).lineBetween(tx - 5, ty0, tx, ty1).lineBetween(tx + 5, ty0, tx, ty1);
+    }
     g.fillStyle(UI.panel, 0.94).fillRoundedRect(x, y, W, h, 4);
     g.lineStyle(1, UI.text, 0.7).strokeRoundedRect(x + 0.5, y + 0.5, W - 1, h - 1, 4);
-    g.fillStyle(UI.panel, 0.94).fillRect(tx - 4, above ? y + h - 2 : y, 9, 3);
+    if (tx !== undefined) g.fillStyle(UI.panel, 0.94).fillRect(tx - 4, above ? y + h - 2 : y, 9, 3);
     g.fillStyle(PORTRAIT_BG, 1).fillRect(x + PAD - 1, y + PAD - 1, PORTRAIT + 2, PORTRAIT + 2);
     const name = t(who.name), nameW = textWidth(name) + 8, tagY = y - TAG_UP;
     g.fillStyle(UI.panel, 0.94).fillRoundedRect(x + 4, tagY, nameW, 12, 3);

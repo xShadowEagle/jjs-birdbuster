@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { EN, type TextKey } from '../src/texts/en.ts';
 import { LANGUAGES, TEXTS, TODO } from '../src/language.ts';
 import { CUTSCENES } from '../src/story/cutscenes/index.ts';
-import type { Beat } from '../src/story/cutscene.ts';
+import { saysOf, type Beat } from '../src/story/cutscene.ts';
 import { textProblems } from './text-rules.ts';
 import { filesUnder } from './files.ts';
 
@@ -32,21 +32,20 @@ for (const l of LANGUAGES) {
   }
 }
 
-function actorOf(b: Beat): string | undefined {
-  if ('say' in b) return b.at ?? b.say;
-  if ('move' in b) return b.move;
-  if ('emote' in b) return b.emote;
-  if ('play' in b) return b.play;
-  if ('show' in b) return b.show;
-  if ('hide' in b) return b.hide;
-  if ('face' in b) return b.face;
-  return undefined;
+function actorsOf(b: Beat): string[] {
+  if ('say' in b || 'tracks' in b) return saysOf(b).map(s => s.at ?? s.say);
+  if ('move' in b) return [b.move];
+  if ('emote' in b) return [b.emote];
+  if ('play' in b) return [b.play];
+  if ('show' in b) return [b.show];
+  if ('hide' in b) return [b.hide];
+  if ('face' in b) return [b.face];
+  return [];
 }
 for (const [id, c] of Object.entries(CUTSCENES)) {
   const actors = new Set(c.actors.map(a => a.id));
   c.beats.forEach((b, i) => {
-    const who = actorOf(b);
-    if (who !== undefined && !actors.has(who)) { failed = true; console.log(`   ✗ cutscene ${id}, beat ${i + 1}: it has no actor "${who}"`); }
+    for (const who of actorsOf(b)) if (!actors.has(who)) { failed = true; console.log(`   ✗ cutscene ${id}, beat ${i + 1}: it has no actor "${who}"`); }
   });
 }
 

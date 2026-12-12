@@ -30,6 +30,9 @@ export function onTapAway(scene: Phaser.Scene, fn: () => void): void {
   scene.input.on(Phaser.Input.Events.POINTER_UP, (_: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => { if (!over.length) fn(); });
 }
 
+/** For scenes with input of their own: a button's keys and their name. */
+export const binding = (id: ButtonId): { keys: KeyName[]; label: string } => ({ keys: [...BINDINGS[id].keys], label: t(BINDINGS[id].label) });
+
 export function pressTo(verb: 'run' | 'continue' | 'restart'): string {
   const touch = isTouchScreen(), key = t(BINDINGS.jump.label);
   if (verb === 'run') return touch ? t('prompt.run.tap') : t('prompt.run.key', { key });
@@ -55,9 +58,13 @@ export default class Controls {
   private readonly justDown = new Set<ButtonId>();
   private pointerUsed = false;
   private quietUntil = 0;
+  /** canvas px per px of the touch layout: more on a wide level's canvas */
+  zoom = 1;
   private readonly gfx: Phaser.GameObjects.Graphics;
   private readonly icons = new Map<ButtonId, Phaser.GameObjects.Image>();
   private readonly rings = new Map<ButtonId, Phaser.GameObjects.Sprite>();
+  /** the touch buttons' discs, icons and rings */
+  readonly drawn: Phaser.GameObjects.GameObject[];
 
   constructor(private readonly scene: Phaser.Scene, verbs: Verbs) {
     const names = [...new Set(Object.values(BINDINGS).flatMap(b => b.keys))];
@@ -78,6 +85,7 @@ export default class Controls {
       this.icons.set(id, scene.add.image(x, y, iconOf(id, this.swing)).setScrollFactor(0).setDepth(DEPTH.controlIcons).setVisible(false));
       if (RAINBOW_BUTTONS.some(b => b === id)) this.rings.set(id, scene.add.sprite(x, y, tex('ui.rainbow_ring'), 0).setScrollFactor(0).setDepth(DEPTH.controls).setVisible(false));
     }
+    this.drawn = [this.gfx, ...this.icons.values(), ...this.rings.values()];
 
     // events, not Key.JustDown: a press that starts and ends within one frame would be lost
     scene.input.keyboard!.on(Phaser.Input.Keyboard.Events.ANY_KEY_DOWN, this.onKey, this);
@@ -103,11 +111,12 @@ export default class Controls {
 
   private onDown(p: Phaser.Input.Pointer): void {
     this.pointerUsed = true;
-    const sameHalf = this.onHalf(p.x < GAME_W / 2);
+    const x = p.x / this.zoom, y = p.y / this.zoom;
+    const sameHalf = this.onHalf(x < GAME_W / 2);
     let best: ButtonId = 'jump', bestD = Infinity;
     for (const id of sameHalf.length ? sameHalf : this.enabled) {
       const b = TOUCH.buttons[id];
-      const d = Phaser.Math.Distance.Squared(p.x, p.y, b.x, b.y);
+      const d = Phaser.Math.Distance.Squared(x, y, b.x, b.y);
       if (d < bestD) { bestD = d; best = id; }
     }
     this.pointers.set(p.id, best);

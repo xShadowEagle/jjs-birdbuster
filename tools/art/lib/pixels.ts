@@ -1,3 +1,5 @@
+export { mix } from '../../../src/ui/colors.ts';
+
 /** 0xRRGGBB (or partly see-through: seeThrough), or null for transparent. */
 export type Px = number | null;
 
@@ -5,9 +7,6 @@ export type Px = number | null;
 export const seeThrough = (c: number, alpha: number): number => (c | (Math.round((1 - alpha) * 255) << 24)) >>> 0;
 /** 0 to 255 */
 export const opacity = (c: number): number => 255 - (c >>> 24);
-/** `t` (0 to 1) of `b` mixed in, then `dim` times as bright. */
-export const mix = (a: number, b: number, t: number, dim = 1): number =>
-  [16, 8, 0].reduce((c, sh) => c | (Math.round((((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t) * dim) << sh), 0);
 /** (x, y): the pixel's top-left corner. */
 export type PixelFn = (x: number, y: number) => Px;
 
@@ -28,6 +27,11 @@ export function paintAscii(out: Img[], file: string, rows: string[], palette: Re
 
 export const ascii = (rows: string[], palette: Record<string, number>): PixelFn =>
   (x, y) => palette[rows[y]?.[x] ?? '.'] ?? null;
+
+/** Layers: the first one with a color at (x, y) wins. */
+export const stack = (...fs: PixelFn[]): PixelFn => (x, y) => { for (const f of fs) { const c = f(x, y); if (c !== null) return c; } return null; };
+/** `fn` moved `dx` px right and `dy` px down. */
+export const at = (fn: PixelFn, dx: number, dy = 0): PixelFn => (x, y) => fn(x - dx, y - dy);
 
 export function paintSheet(out: Img[], file: string, fw: number, fh: number, frames: PixelFn[], outline?: number): Img {
   const w = fw * frames.length;

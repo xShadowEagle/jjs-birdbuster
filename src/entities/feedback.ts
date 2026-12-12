@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { DEPTH } from '../constants';
+import { UI } from '../ui/colors';
 import { sfx } from '../audio/sfx';
 import type Fx from '../fx';
 import { PlayerEvent } from './Player';
@@ -14,17 +15,27 @@ export type Sounds = (play: () => void) => void;
 export const always: Sounds = play => play();
 
 const SWOOP_GHOSTS = 14;
+const BOOST_GHOSTS = [UI.gold, 0xffffff];
 
-export function birdFeedback(scene: Phaser.Scene, p: Player, fx: Fx, rainbow: Rainbow, { sound = always, lands = () => true }: { sound?: Sounds; lands?: () => boolean } = {}): void {
+/** `snowy`: it kicks up snow, not dust */
+export function birdFeedback(scene: Phaser.Scene, p: Player, fx: Fx, rainbow: Rainbow, { sound = always, lands = () => true, snowy = false }: { sound?: Sounds; lands?: () => boolean; snowy?: boolean } = {}): void {
+  const kick = (x: number, y: number, n: number) => (snowy ? fx.spray(x, y, n * 2) : fx.puff(x, y, n));
   p.on(PlayerEvent.Jump, (air: boolean) => {
     sound(() => sfx.jump(air));
-    fx.puff(p.x - 4, p.y, air ? 5 : 3);
+    kick(p.x - 4, p.y, air ? 5 : 3);
     fx.squash(p.view, 0.8, 1.2);
+  });
+  p.on(PlayerEvent.Boost, (boosts: number) => {
+    sound(() => sfx.boost(boosts));
+    sound(sfx.whoosh);
+    fx.burst(p.x, p.y - 14);
+    fx.afterimages(p.view, BOOST_GHOSTS, 5);
+    kick(p.x, p.y, 6);
   });
   p.on(PlayerEvent.Land, () => {
     if (!lands()) return;
     sound(sfx.land);
-    fx.puff(p.x, p.y);
+    kick(p.x, p.y, 4);
     fx.squash(p.view, 1.25, 0.8);
   });
   p.on(PlayerEvent.Swing, (swing: Player['swing']) => {

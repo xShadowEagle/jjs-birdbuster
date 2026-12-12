@@ -12,7 +12,7 @@ import { fadeIn, leave } from './fade';
 import { sfx } from '../audio/sfx';
 import { expectMusic, playMusic } from '../audio/music';
 import { musicAt } from '../story/music';
-import { CHARACTERS } from '../story/characters';
+import { speaker } from '../story/characters';
 import { CUTSCENES, type CutsceneId } from '../story/cutscenes';
 import { HEADS, type Beat, type CutsceneDef, type Emote } from '../story/cutscene';
 import type { CharacterId } from '../story/characters';
@@ -25,21 +25,34 @@ import { BIOMES, type BiomeId } from '../world/biomes';
 import { SCENES } from './keys';
 import { keepAwake } from '../wake';
 import { groundStrip } from '../world/ground';
+import Snowfall from '../world/snowfall';
+import { itemBanner } from '../ui/itemBanner';
 import { onPress, onTapAway } from '../controls';
+import TracksPuzzle from '../ui/TracksPuzzle';
+import type { Box } from '../geom';
 
 type Piece = Phaser.GameObjects.Graphics | Label;
+
+/** ms a banner of something got stays */
+const OBTAINED_MS = 2400;
+/** over the snowfall, under the speech bubbles */
+const PUZZLE_DEPTH = 95;
 
 export default class Cutscene extends Phaser.Scene {
   script!: CutsceneDef;
   step = 0;
   private readonly actors = new Map<string, Phaser.GameObjects.Sprite>();
   private readonly rollDy = new Map<Phaser.GameObjects.Sprite, number>();
+  /** where emotes are showing, at their full size */
+  private readonly emotes = new Set<Box>();
   private threads: [Phaser.GameObjects.Sprite, Phaser.GameObjects.Rectangle][] = [];
   private bubble!: SpeechBubble;
   private backdrop!: Backdrop;
+  private snowfall?: Snowfall;
   private onTap: (() => void) | null = null;
   private ended = false;
   beatIndex = -1;
+  puzzle?: TracksPuzzle;
   /** A restart leaves the old run's loop awaiting a beat: it stops when it sees it's stale. */
   private runs = 0;
 
@@ -50,8 +63,10 @@ export default class Cutscene extends Phaser.Scene {
     this.step = step;
     this.actors.clear();
     this.rollDy.clear();
+    this.emotes.clear();
     this.onTap = null;
     this.ended = false;
+    this.puzzle = undefined;
   }
 
   create(): void {
@@ -71,11 +86,13 @@ export default class Cutscene extends Phaser.Scene {
     }
     this.bubble = new SpeechBubble(this);
 
-    const skip = new Button(this, 0, 12, t('cutscene.skip'), () => this.end()).toRight(6).setDepth(110);
-    this.bubble.keepClear(skip.x - Math.floor(skip.boxW / 2) - 2, skip.y + Math.ceil(skip.boxH / 2) + 2);
+    if (!this.script.unskippable) {
+      const skip = new Button(this, 0, 12, t('cutscene.skip'), () => this.end()).toRight(6).setDepth(110);
+      this.bubble.keepClear(skip.x - Math.floor(skip.boxW / 2) - 2, skip.y + Math.ceil(skip.boxH / 2) + 2);
+      onPress(this, ['ESC'], () => this.end());
+    }
     onTapAway(this, () => this.tap());
     onPress(this, ['SPACE', 'ENTER'], () => this.tap());
-    onPress(this, ['ESC'], () => this.end());
 
     freezeWhileBlocked(this);
 
@@ -85,6 +102,7 @@ export default class Cutscene extends Phaser.Scene {
 
   override update(_: number, delta: number): void {
     this.backdrop.update(0, frameDt(delta));
+    this.snowfall?.update(frameDt(delta), 0, false);
     for (const [sprite, thread] of this.threads) thread.setPosition(sprite.x, 0).setSize(1, Math.max(0, sprite.y - sprite.displayHeight + 3)).setVisible(sprite.visible);
   }
 
@@ -93,6 +111,8 @@ export default class Cutscene extends Phaser.Scene {
     this.backdrop = new Backdrop(this, biome);
     groundStrip(this, biome, 0, GAME_W).setDepth(-1);
     veil(this, biome, -0.5);
+    // in front of the actors, under the speech bubbles and captions
+    this.snowfall = biome.snowy ? new Snowfall(this, { back: -1.5, front: 90 }, { x: 0, y: 0, w: GAME_W, h: GAME_H }) : undefined;
   }
 
   private async run(): Promise<void> {
@@ -118,7 +138,8 @@ export default class Cutscene extends Phaser.Scene {
   private async play(b: Beat): Promise<void> {
     if ('say' in b) {
       const heads = [...this.actors].filter(([, s]) => s.visible && s.depth >= 0).map(([id]) => this.anchor(id));
-      await this.bubble.say(CHARACTERS[b.say], t(b.text), this.anchor(b.at ?? b.say, b.say), heads);
+      // under the footprint puzzle's frame while it's open
+      await this.bubble.say(speaker(b.say, this.script.portraits), t(b.text), this.puzzle ? 'bottom' : this.anchor(b.at ?? b.say, b.say), heads, [...this.emotes]);
       await this.nextTap();
       this.bubble.hide();
     } else if ('move' in b) {
@@ -146,11 +167,18 @@ export default class Cutscene extends Phaser.Scene {
     } else if ('sound' in b) {
       sfx[b.sound]();
     } else if ('caption' in b) {
-      await this.caption(t(b.caption, b.vars), b.sub === undefined ? undefined : t(b.sub), b.ms ?? 1600);
+      await this.caption(t(b.caption, b.vars), b.sub === undefined ? undefined : t(b.sub), b.ms ?? 1600, b.y);
+    } else if ('obtained' in b) {
+      itemBanner(this, GAME_W / 2, GAME_H / 2 - 16, { text: b.obtained, icon: b.icon, ms: OBTAINED_MS }, 96);
+      await this.wait(OBTAINED_MS);
     } else if ('confetti' in b) {
       this.confetti(b.confetti);
     } else if ('card' in b) {
       await this.card(t(b.card.title), b.card.lines.map(l => t(l)), b.card.from === undefined ? undefined : t(b.card.from));
+    } else if ('tracks' in b) {
+      const remarks = b.tracks;
+      await new Promise<void>(solved => { this.puzzle = new TracksPuzzle(this, PUZZLE_DEPTH, (kind, then) => void this.play(remarks[kind]).then(then), solved); });
+      this.puzzle = undefined;
     }
   }
 
@@ -189,18 +217,20 @@ export default class Cutscene extends Phaser.Scene {
   private emote(at: Anchor, icon: Emote): void {
     sfx.pop();
     const e = this.add.image(Math.round(at.x), Math.round(at.top - 2), tex(`emote.${icon}`)).setOrigin(0.5, 1).setDepth(105).setScale(0);
+    const box = { x: e.x - e.width / 2, y: e.y - e.height, w: e.width, h: e.height };
+    this.emotes.add(box);
     this.tweens.chain({
       targets: e,
       tweens: [
         { scale: 1, duration: 180, ease: 'Back.out' },
-        { alpha: 0, delay: 800, duration: 200, onComplete: () => e.destroy() },
+        { alpha: 0, delay: 800, duration: 200, onComplete: () => { e.destroy(); this.emotes.delete(box); } },
       ],
     });
   }
 
-  private async caption(title: string, sub: string | undefined, ms: number): Promise<void> {
-    const items = [label(this, GAME_W / 2, GAME_H / 2 - 20, title, { scale: 3, color: UI.gold, origin: 0.5 }).setDepth(95)];
-    if (sub) items.push(label(this, GAME_W / 2, GAME_H / 2 + 6, sub, { scale: 2, origin: 0.5 }).setDepth(95));
+  private async caption(title: string, sub: string | undefined, ms: number, y = GAME_H / 2 - 20): Promise<void> {
+    const items = [label(this, GAME_W / 2, y, title, { scale: 3, color: UI.gold, origin: 0.5 }).setDepth(95)];
+    if (sub) items.push(label(this, GAME_W / 2, y + 26, sub, { scale: 2, origin: 0.5 }).setDepth(95));
     this.appear(items, 250);
     await this.wait(ms);
     await this.vanish(items, 250);
@@ -243,7 +273,7 @@ export default class Cutscene extends Phaser.Scene {
     await this.vanish(items, 300);
   }
 
-  private end(): void {
+  end(): void {
     if (this.ended) return;
     this.ended = true;
     this.bubble.hide();

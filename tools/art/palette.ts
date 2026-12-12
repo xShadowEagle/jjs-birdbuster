@@ -1,5 +1,6 @@
 import { RAINBOW } from '../../src/ui/colors.ts';
 import type { RivalId } from '../../src/rivals.ts';
+import type { PixelFn } from './lib/pixels.ts';
 
 export const OUTLINE = 0x2a1a24;
 
@@ -53,6 +54,24 @@ export const CAT_COLORS: Record<string, number> = {
 };
 
 export const DUST = { light: 0xf2e8d0, edge: 0xd9c9a3 };
+
+/** Fresh snow, whiter than the ground's (DUSK_SNOW). */
+export const SNOW = { lit: 0xf4f8ff, mid: 0xdcd6f2, shade: 0xbcb4e0, deep: 0x9a92c8 };
+/** Fresh snow on whatever's open above, `depth` px. */
+export const snowed = (shape: PixelFn, depth = 1): PixelFn => (x, y) => {
+  const c = shape(x, y);
+  if (c === null) return null;
+  for (let k = 1; k <= depth; k++) if (y - k < 0 || shape(x, y - k) === null) return k === 1 ? SNOW.lit : SNOW.mid;
+  return c;
+};
+/** The snow biome's violet dusk: dark to light, as the Woods' colors are bright. */
+export const DUSK = [0x1a1634, 0x2a2450, 0x3e3672, 0x5e5698, 0x8e86c4];
+/** The snow lying on the snow biome's ground. */
+export const DUSK_SNOW = { lit: 0xdcd4f4, shade: 0xa098cc };
+
+export const FIR = { light: 0x4a7e80, mid: 0x2e5a64, dark: 0x1e3a4a, trunk: 0x3a2a3a, trunkLit: 0x5a4044 };
+/** `unlit[i]` is the bulb `lit[i]` switched off. */
+export const LIGHTS = { wire: 0x6a6a84, unlit: [0x8a4a5a, 0x4a6a8a, 0x8a7a4a], lit: [0xff6a7a, 0x6ad0ff, 0xffe06a] };
 
 /** `a`: radians, as Math.atan2 gives them. */
 export const rainbowAt = (a: number) => RAINBOW[Math.floor(((a + Math.PI) / (2 * Math.PI)) * 6) % 6];

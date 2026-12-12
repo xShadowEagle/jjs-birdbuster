@@ -13,10 +13,11 @@ import { makeBird } from './bird.ts';
 import { makeCast } from './cast.ts';
 import { makeEnemies } from './enemies.ts';
 import { makeProps } from './props.ts';
-import { makeFx, makeHudIcons, makeItems } from './sprites.ts';
+import { makeChristmasBanner, makeFx, makeHudIcons, makeItems, makeSongNotes } from './sprites.ts';
 import { makeBiomes } from './biomes.ts';
 import { makeButtonIcons } from './buttons.ts';
 import { makePage } from './page.ts';
+import { makePuzzle } from './puzzle.ts';
 
 const args = process.argv.slice(2);
 const out = args.indexOf('--out');
@@ -28,7 +29,7 @@ const filters = args.filter((a, i) => !a.startsWith('--') && (out < 0 || i !== o
   .map(f => f.replace(/\\/g, '/'));
 
 const images: Img[] = [];
-for (const make of [makeBird, makeCast, makeEnemies, makeProps, makeItems, makeFx, makeHudIcons, makeButtonIcons, makeBiomes]) make(images);
+for (const make of [makeBird, makeCast, makeEnemies, makeProps, makeItems, makeFx, makeHudIcons, makeChristmasBanner, makeSongNotes, makeButtonIcons, makeBiomes, makePuzzle]) make(images);
 // last: put together from the pictures above
 makePage(images);
 

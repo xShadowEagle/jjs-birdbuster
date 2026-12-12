@@ -5,5 +5,6 @@ export const SCENES = {
   Credits: 'Credits',
   Cutscene: 'Cutscene',
   Level: 'Level',
+  Song: 'Song',
   HUD: 'HUD',
 } as const;

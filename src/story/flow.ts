@@ -1,16 +1,20 @@
 import type Phaser from 'phaser';
 import { SCENES } from '../scenes/keys';
-import type { LevelId } from '../levels';
+import { LEVELS, type LevelId } from '../levels';
 import type Level from '../scenes/Level';
 import type { LevelData } from '../scenes/Level';
 import type Cutscene from '../scenes/Cutscene';
 import type Credits from '../scenes/Credits';
+import type Song from '../scenes/Song';
+import { SONGS, type SongId } from '../songs';
+import type { TextKey } from '../texts/en';
 import type { CutsceneId } from './cutscenes';
 import { saveStepId, savedStepId } from '../save';
 
 export type FlowEntry =
   | { kind: 'cutscene'; id: CutsceneId }
   | { kind: 'level'; id: LevelId }
+  | { kind: 'song'; id: SongId }
   | { kind: 'credits' };
 
 /** Each chapter plays from its first step to its last, then goes back to the title, and keeps its own place in the save. */
@@ -34,7 +38,13 @@ const CHAPTERS = {
     { kind: 'cutscene', id: 'birthday' },
     { kind: 'credits' },
   ],
-  christmas: [],
+  christmas: [
+    { kind: 'cutscene', id: 'christmas-arrival' },
+    { kind: 'level', id: 'chase' },
+    { kind: 'cutscene', id: 'christmas-clearing' },
+    { kind: 'song', id: 'home' },
+    { kind: 'cutscene', id: 'christmas-finale' },
+  ],
 } satisfies Record<string, FlowEntry[]>;
 
 export type ChapterId = keyof typeof CHAPTERS;
@@ -48,19 +58,23 @@ export const chapterSteps = (chapter: ChapterId): readonly FlowEntry[] => CHAPTE
 export const firstStep = (chapter: ChapterId): number =>
   CHAPTER_IDS.slice(0, CHAPTER_IDS.indexOf(chapter)).reduce((n, c) => n + chapterSteps(c).length, 0);
 
-export const chapterOf = (step: number): ChapterId | undefined =>
+const chapterOf = (step: number): ChapterId | undefined =>
   CHAPTER_IDS.find(c => step >= firstStep(c) && step < firstStep(c) + chapterSteps(c).length);
 
-/** A level's number in its chapter, from 1. */
-export const levelNumber = (id: LevelId): number => {
-  const levels = chapterSteps(chapterOf(stepOf(id))!).filter(s => s.kind === 'level');
+/** A level's number in its chapter, from 1: song levels count too. */
+export const levelNumber = (id: LevelId | SongId): number => {
+  const levels = chapterSteps(chapterOf(stepOf(id))!).filter(s => s.kind === 'level' || s.kind === 'song');
   return levels.findIndex(s => s.id === id) + 1;
 };
 
-export type FlowScene = Level | Cutscene | Credits;
+const isSong = (id: LevelId | SongId): id is SongId => id in SONGS;
 
-export const sceneOf = (entry: FlowEntry): typeof SCENES.Cutscene | typeof SCENES.Level | typeof SCENES.Credits =>
-  ({ cutscene: SCENES.Cutscene, level: SCENES.Level, credits: SCENES.Credits })[entry.kind];
+export const nameOf = (id: LevelId | SongId): TextKey => (isSong(id) ? SONGS[id].name : LEVELS[id].name);
+
+export type FlowScene = Level | Song | Cutscene | Credits;
+
+export const sceneOf = (entry: FlowEntry): typeof SCENES.Cutscene | typeof SCENES.Level | typeof SCENES.Song | typeof SCENES.Credits =>
+  ({ cutscene: SCENES.Cutscene, level: SCENES.Level, song: SCENES.Song, credits: SCENES.Credits })[entry.kind];
 
 export const stepOf = (id: string): number => FLOW.findIndex(s => 'id' in s && s.id === id);
 

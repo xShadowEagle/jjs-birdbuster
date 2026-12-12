@@ -9,6 +9,9 @@ import { l5Nest } from './l5-nest';
 import { nestBoss } from './nest-boss';
 import { ending } from './ending';
 import { birthday } from './birthday';
+import { christmasArrival } from './christmas-arrival';
+import { christmasClearing } from './christmas-clearing';
+import { christmasFinale } from './christmas-finale';
 
 export const CUTSCENES = {
   intro,
@@ -21,6 +24,9 @@ export const CUTSCENES = {
   'nest-boss': nestBoss,
   ending,
   birthday,
+  'christmas-arrival': christmasArrival,
+  'christmas-clearing': christmasClearing,
+  'christmas-finale': christmasFinale,
 } satisfies Record<string, CutsceneDef>;
 
 export type CutsceneId = keyof typeof CUTSCENES;

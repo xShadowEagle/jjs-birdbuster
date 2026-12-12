@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME_W, frameDt } from '../constants';
 import { label, snapToPixels } from '../ui/text';
 import { Button, onTap } from '../ui/Button';
+import { EventBanner } from '../ui/EventBanner';
 import { scrim } from '../ui/scrim';
 import { UI } from '../ui/colors';
 import { fadeIn, leave } from './fade';
@@ -11,7 +12,7 @@ import { expectMusic, playMusic } from '../audio/music';
 import { musicAt } from '../story/music';
 import { FLOW, chapterSteps, continueAt, firstStep, playChapter, playStep, type ChapterId, type StepData } from '../story/flow';
 import { LEVELS } from '../levels';
-import { enterLandscape } from '../orientation';
+import { enterFullscreen } from '../orientation';
 import { tex } from '../assets/keys';
 import { SCENES } from './keys';
 import Backdrop from '../world/Backdrop';
@@ -64,10 +65,7 @@ export default class Title extends Phaser.Scene {
       new Button(this, 0, 0, t('title.credits'), () => this.go(SCENES.Credits, false)).toBottomRight(6);
       onPress(this, ['C'], () => this.go(SCENES.Credits));
     }
-    if (chapterSteps('christmas').length) {
-      new Button(this, 0, 0, t('title.christmas'), () => this.go('christmas', false)).toBottomLeft(6);
-      onPress(this, ['X'], () => this.go('christmas'));
-    }
+    if (chapterSteps('christmas').length) new EventBanner(this, t('title.event'), t('title.christmas'), () => this.go('christmas', false)).toBottomLeft(6);
 
     const at = continueAt('birthday'), first = firstStep('birthday');
     expectMusic(musicAt(Math.max(at, first)));
@@ -108,6 +106,6 @@ export default class Title extends Phaser.Scene {
       else if (to === SCENES.Credits) this.scene.start(to, { step: -1 } satisfies StepData);
       else playChapter(this, to);
     }, { click });
-    if (left && to !== SCENES.Credits && to !== SCENES.Language) void enterLandscape();
+    if (left && to !== SCENES.Credits && to !== SCENES.Language) void enterFullscreen();
   }
 }

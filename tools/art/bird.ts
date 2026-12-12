@@ -5,6 +5,7 @@ import { ANIMS, BIRD_FRAMES, SHEETS, TEAL_PLUCKED, type SheetKey } from '../../s
 import { RIVAL_IDS } from '../../src/rivals.ts';
 import { SLIDE_HEADROOM } from '../../src/constants.ts';
 import { FLO_COLORS, JJ, OUTLINE, PLUMAGE, SWORD, type Plumage } from './palette.ts';
+import { SWEATER, knit } from './sweater.ts';
 
 // The bird's shapes are in units of a 40 px frame.
 
@@ -134,7 +135,7 @@ function jjSeated(sx: number, sy: number, f: Frame, flo: boolean): Layer {
 }
 
 /** Letters as in FLO_COLORS. */
-const FLO_PROFILE = [
+export const FLO_PROFILE = [
   '..kkkk..',
   '.kkkkkkk',
   'kkkkkkss',
@@ -165,7 +166,8 @@ const FLO_ASTRIDE = [
   '.........xxx',
 ];
 
-function floRiding(sx: number, sy: number, { pose, phase }: Frame): { front: Layer; back: Layer } {
+/** `sweater`: his Christmas one */
+function floRiding(sx: number, sy: number, { pose, phase }: Frame, sweater: boolean): { front: Layer; back: Layer } {
   const x0 = Math.round(sx) - 15, y0 = Math.round(sy) - 16;
   const swing = pose === 'run' ? [0, 1, 1, 0, -1, -1][phase] : 0;
   const at = (px: number, py: number): string => {
@@ -174,10 +176,16 @@ function floRiding(sx: number, sy: number, { pose, phase }: Frame): { front: Lay
     const row = y - FLO_PROFILE.length;
     return FLO_ASTRIDE[row]?.[x - (row >= FLO_ASTRIDE.length - 5 ? swing : 0)] ?? '.';      // the shin and the sneaker swing
   };
-  const color = (c: string): Px => (c === '.' ? null : FLO_COLORS[c]);
+  const worn = (c: string, px: number, py: number): Px => {
+    const x = Math.floor(px) - x0, row = Math.floor(py) - y0 - FLO_PROFILE.length;
+    if (c === 'c' || (c === 't' && row <= 1) || (row === 8 && (c === 'j' || c === 'J')) || (c === 'A' && FLO_ASTRIDE[row]?.[x + 1] === 'H')) return SWEATER.rib;
+    if (c === 'j' || c === 'J' || c === 't') return knit(x, row) ?? (c === 'J' ? SWEATER.shade : SWEATER.body);
+    return c === 'A' ? SWEATER.body : FLO_COLORS[c];
+  };
+  const color = (c: string, px: number, py: number): Px => (c === '.' ? null : sweater ? worn(c, px, py) : FLO_COLORS[c]);
   return {
-    front: (px, py) => { const c = at(px, py); return c === 'A' || c === 'H' ? color(c) : null; },
-    back: (px, py) => { const c = at(px, py); return c === 'A' || c === 'H' ? null : color(c); },
+    front: (px, py) => { const c = at(px, py); return c === 'A' || c === 'H' ? color(c, px, py) : null; },
+    back: (px, py) => { const c = at(px, py); return c === 'A' || c === 'H' ? null : color(c, px, py); },
   };
 }
 
@@ -300,10 +308,10 @@ const CREST: Record<'low' | 'flat' | 'up' | 'swept' | 'plain', P[][]> = {
 };
 const inTri = (px: number, py: number, [a, b, c]: P[]) => tri(px, py, a, b, c);
 
-/** plucked: 0 (not) to 3 (bald) */
-interface Extras { rider?: boolean; flo?: boolean; plucked?: number }
+/** plucked: 0 (not) to 3 (bald); hat: a Santa hat, sweater: Flo's, for the Christmas chapter */
+interface Extras { rider?: boolean; flo?: boolean; plucked?: number; hat?: boolean; sweater?: boolean }
 
-function frame(f: Frame, C: Plumage, { rider = false, flo = false, plucked = 0 }: Extras): (px: number, py: number, x: number, y: number) => Px {
+function frame(f: Frame, C: Plumage, { rider = false, flo = false, plucked = 0, hat = false, sweater = false }: Extras): (px: number, py: number, x: number, y: number) => Px {
   const { pose, bob, phase, eyes = 'open', puff = 0, tail = -4, open, head: headShift = [0, 0], squint = false } = f;
   const { slide, cleave, dash, air, brood, show, windup, strike } = poseFlags(f);
   const cx = strike ? 16 : 16.5, cy = (brood ? 31 : slide ? 30 : dash ? 23 : 24) + bob;
@@ -321,7 +329,7 @@ function frame(f: Frame, C: Plumage, { rider = false, flo = false, plucked = 0 }
   const sx = cx - 1.5 + lean + (flo ? 1 : 0), sy = slide ? cy - 2.8 : cy - 5.5;
   const rear = flo ? 1.5 : 0;
   const jj = !rider ? none : slide ? jjLying(sx, sy, phase) : jjSeated(sx, sy, f, flo);
-  const passenger = flo ? floRiding(sx, sy, f) : { front: none, back: none };
+  const passenger = flo ? floRiding(sx, sy, f, sweater) : { front: none, back: none };
   const wing = wings(f, C, cx, cy, plucked);
   const nearLeg = birdLeg(f, C, cx, cy, true), farLeg = birdLeg(f, C, cx, cy, false);
 
@@ -329,7 +337,7 @@ function frame(f: Frame, C: Plumage, { rider = false, flo = false, plucked = 0 }
   const [beak, beakUnder] = BEAK[windup || strike || open ? 'open' : pose === 'hurt' ? 'hurt' : 'shut'].map(fromHead);
   const crest = CREST[dash || slide || f.crest === 'low' ? 'low' : cleave ? 'flat' : windup || f.crest === 'up' ? 'up' : strike || f.crest === 'swept' ? 'swept' : 'plain'].map(fromHead);
   const stub = ([a, b, tip]: P[]): P[] => [a, b, [a[0] + (tip[0] - a[0]) * 0.3, a[1] + (tip[1] - a[1]) * 0.3]];
-  const spikes = f.cap === true ? [] : plucked >= 3 ? crest.map(stub) : plucked >= 2 ? crest.slice(1) : crest;
+  const spikes = f.cap === true || hat ? [] : plucked >= 3 ? crest.map(stub) : plucked >= 2 ? crest.slice(1) : crest;
   const neckX = cx + 6, neckY = cy - 1.5;
   const headAndNeck: Layer = (px, py) => {
     if (inTri(px, py, beak)) return C.beak;
@@ -388,7 +396,7 @@ function frame(f: Frame, C: Plumage, { rider = false, flo = false, plucked = 0 }
 
   const nest = f.nest ? nestFront(...f.nest) : none;
   const nestBack = f.nest && f.empty ? nestHollow(...f.nest) : none;
-  const cap = f.cap === true ? nightcap(hx, hy) : f.cap ? nightcap(...f.cap) : none;
+  const cap = f.cap === true ? nightcap(hx, hy) : f.cap ? nightcap(...f.cap) : hat ? nightcap(hx, hy, SANTA) : none;
 
   // front to back
   return (px, py, x, y) => wing.held(px, py) ?? wing.spread(px, py) ?? passenger.front(px, py) ?? jj(px, py) ?? passenger.back(px, py)
@@ -398,6 +406,7 @@ function frame(f: Frame, C: Plumage, { rider = false, flo = false, plucked = 0 }
 
 const NEST = { dark: 0x3a2618, twig: 0x5e3e24, mid: 0x7a5230, light: 0x9a6a3c };
 const CAP = { light: 0x8aa4ff, body: 0x5a7ae6, shade: 0x3a50b0, trim: 0xf6f6fa, trimShade: 0xcacad4 };
+const SANTA = { ...CAP, light: 0xff6a6a, body: 0xd8283a, shade: 0x9a1828 };
 
 /** The nest's front half, its rim at (x, y); the bird sits in it. */
 function nestFront(x: number, y: number): Layer {
@@ -427,7 +436,7 @@ function nestHollow(x: number, y: number): Layer {
 }
 
 /** Flopping back from the crown of the head at (hx, hy), a pompom on the tip. */
-function nightcap(hx: number, hy: number): Layer {
+function nightcap(hx: number, hy: number, C = CAP): Layer {
   const a: P = [hx - 0.5, hy - 7], ctrl: P = [hx - 5, hy - 12], tip: P = [hx - 9.5, hy - 5];
   const at = (t: number): P => [0, 1].map(i => (1 - t) ** 2 * a[i] + 2 * (1 - t) * t * ctrl[i] + t * t * tip[i]) as P;
   const inCone = (px: number, py: number) => {
@@ -438,10 +447,10 @@ function nightcap(hx: number, hy: number): Layer {
     return false;
   };
   return (px, py) => {
-    if (Math.hypot(px - tip[0], py - tip[1]) < 1.9) return py > tip[1] + 0.5 ? CAP.trimShade : CAP.trim;
-    if (rell(px, py, hx - 0.6, hy - 5, 5, 1.2, -12)) return py > hy - 4.8 ? CAP.trimShade : CAP.trim;
+    if (Math.hypot(px - tip[0], py - tip[1]) < 1.9) return py > tip[1] + 0.5 ? C.trimShade : C.trim;
+    if (rell(px, py, hx - 0.6, hy - 5, 5, 1.2, -12)) return py > hy - 4.8 ? C.trimShade : C.trim;
     if (!inCone(px, py) || (py > hy - 5 && px > hx - 5.5)) return null;                  // nothing under the brim: the eye shows
-    return !inCone(px, py - 1) ? CAP.light : !inCone(px, py + 1) ? CAP.shade : CAP.body;
+    return !inCone(px, py - 1) ? C.light : !inCone(px, py + 1) ? C.shade : C.body;
   };
 }
 
@@ -499,6 +508,20 @@ const GRAY_KICK: Frame[] = [
 ];
 /** The frame order is PAIR_FRAMES (the manifest). */
 const PAIR: Frame[] = [...FRAMES.slice(BIRD_FRAMES.idle[0], BIRD_FRAMES.run[1] + 1), ...GROANS];
+
+const SLED_LEGS: [Leg, Leg] = [
+  { heel: [2.5, 0.5], ankle: [6.5, 2], planted: true, toes: [[2.4, 0.4], [1.4, 1], [-1, 0.5]] },
+  { heel: [1, 0.5], ankle: [5, 1.8], planted: true, toes: [[2.2, 0.4], [1.2, 1], [-1, 0.5]] },
+];
+const sledding = (f: Partial<Frame>): Frame => ({ pose: 'show', bob: 0, phase: 0, tail: 4, crest: 'swept', legs: SLED_LEGS, ...f });
+/** The frame order is ANIMS' sled_ride, sled_lean, sled_air, sled_hurt (the manifest). */
+const SLED_FRAMES: Frame[] = [
+  sledding({ bob: 7, tilt: 9, head: [3, 3] }), sledding({ bob: 8, tilt: 9, head: [3, 3.5] }),
+  sledding({ bob: 8, tilt: 14, head: [4, 4.5] }), sledding({ bob: 8, tilt: 15, head: [4.5, 5] }),
+  sledding({ bob: 7, tilt: 8, head: [3, 2.5], wing: [[30, 11], [22, 13], [14, 14], [6, 12]] }),
+  sledding({ bob: 7, tilt: 7, head: [3, 2], wing: [[40, 11], [32, 13], [24, 14], [16, 12]] }),
+  { pose: 'hurt', bob: 0, phase: 0 },
+];
 
 /** Puffed up per frame: one slow breath. */
 const BREATH = [0.3, 0.5, 0.8, 1, 1, 0.8, 0.5, 0.3];
@@ -581,11 +604,25 @@ export function makeBird(out: Img[]): void {
   checkSlide(birdSheet(out, 'char.bird', PLUMAGE.yellow, FRAMES, { rider: true }));
   birdSheet(out, 'char.bird_solo', PLUMAGE.yellow, FRAMES);
   birdSheet(out, 'char.bird_pair', PLUMAGE.yellow, PAIR, { rider: true, flo: true });
+  birdSheet(out, 'char.bird_hat', PLUMAGE.yellow, FRAMES, { rider: true, hat: true });
+  birdSheet(out, 'char.bird_pair_xmas', PLUMAGE.yellow, PAIR, { rider: true, flo: true, sweater: true });
+  birdSheet(out, 'char.bird_pair_hat', PLUMAGE.yellow, PAIR, { rider: true, flo: true, hat: true, sweater: true });
+  birdSheet(out, 'char.bird_sled', PLUMAGE.yellow, SLED_FRAMES, { rider: true, hat: true });
+  // the hat on its own: the banner when Bobo gets it, and his sneeze blowing it off
+  const santa = nightcap(12.5, 13, SANTA);
+  image(out, 'ui.santa_hat', 19, 11, (x, y) => {
+    const c = santa(x + 0.5, y + 0.5);
+    // on a head, the head fills the gap between the cone and the brim; on its own, the hat's inside does
+    const hat = (u: number) => santa(u + 0.5, y + 0.5) !== null;
+    if (c === null && y >= 5 && y <= 8 && [...Array(x).keys()].some(hat) && [...Array(18 - x).keys()].some(k => hat(x + 1 + k))) return SANTA.shade;
+    return c;
+  }, OUTLINE);
   image(out, 'portrait.bird', 24, 24, birdPortrait(PLUMAGE.yellow), OUTLINE);
   for (const r of RIVAL_IDS) {
     birdSheet(out, `char.rival_${r}`, PLUMAGE[r], FRAMES);
     birdSheet(out, `char.boss_${r}`, PLUMAGE[r], FRAMES);
     birdSheet(out, `char.rival_${r}_brood`, PLUMAGE[r], BROOD);
+    birdSheet(out, `char.rival_${r}_hat`, PLUMAGE[r], FRAMES, { hat: true });
     image(out, `portrait.${r}`, 24, 24, birdPortrait(PLUMAGE[r]), OUTLINE);
   }
   birdSheet(out, 'char.rival_gray_kick', PLUMAGE.gray, GRAY_KICK);

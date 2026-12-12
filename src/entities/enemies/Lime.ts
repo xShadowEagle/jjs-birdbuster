@@ -323,7 +323,7 @@ export default class Lime extends Boss<LimePhase, LimeMove> {
   }
 
   private say(text: RunLine, ms: number, sx: number, top: number, bottom: number): void {
-    emitBoss(this, LimeEvent.Say, { text, ms, x: Math.round(Phaser.Math.Clamp(sx, 0, GAME_W)), top: Math.round(top), bottom: Math.round(bottom) });
+    emitBoss(this, LimeEvent.Say, { text, ms, at: { x: Math.round(Phaser.Math.Clamp(sx, 0, GAME_W)), top: Math.round(top), bottom: Math.round(bottom) } });
   }
 
   private rainbowStars(x: number, y: number, depth: number): void {

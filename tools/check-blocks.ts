@@ -1,6 +1,6 @@
 // Checks every level (src/levels.ts) and its blocks.
 // Run: npm run check:blocks
-import { BIRD_BOX, DASH, GAME_H, GRAVITY as G, GROUND_Y, PICKUP_GRACE, TILE, PLAYER as P } from '../src/constants.ts';
+import { BIRD_BOX, DASH, GAME_H, GROUND_Y, PICKUP_GRACE, RAMP, RUN_JUMP, SLED_JUMP, TILE, PLAYER as P, rampRise, rampVy } from '../src/constants.ts';
 import { EN } from '../src/texts/en.ts';
 import { LEVELS, type LevelDef } from '../src/levels.ts';
 import { DASH_PIT_LEAD, DASH_PIT_ROW, MAX_PIT, SYMBOLS, type Block, type SymbolRule, blockWidth, bottomRow, dashPits, isBlockSymbol, pits } from '../src/track/symbols.ts';
@@ -32,10 +32,13 @@ function parse(block: Block) {
   }
   surfaces.push({ id: surfaces.length, top: GROUND_Y, x0: groundFrom, x1: Infinity });
   const pickups: Pickup[] = [];
+  /** each ramp's foot */
+  const ramps: number[] = [];
   block.rows.forEach((line, i) => {
     const row = block.rows.length - i, top = GROUND_Y - row * TILE;
     for (let c = 0; c < line.length; c++) {
       const r = rule(line[c]);
+      if (r?.ramp) ramps.push(c * TILE + TILE / 2 - RAMP.foot);
       if (r?.pickup) pickups.push({ kind: r.pickup, x: c * TILE + TILE / 2, y: top + TILE / 2, row, col: c, needsJump: !!r.needsJump });
       if (r?.platform) {
         let e = c;
@@ -45,11 +48,12 @@ function parse(block: Block) {
       }
     }
   });
-  return { w, surfaces, pickups };
+  return { w, surfaces, pickups, ramps };
 }
 
-function check(block: Block) {
-  const { w, surfaces, pickups } = parse(block);
+/** `speed`: px/s along; `ramp`: what taking a ramp adds to it, up to `max` */
+function check(block: Block, speed: number, { gravity: g, jumpVel, airJumpVel, glides }: typeof RUN_JUMP, ramp?: { by: number; max: number }) {
+  const { w, surfaces, pickups, ramps } = parse(block);
   const got = new Set<number>();
   const touch = (into: Set<number>, x: number, feet: number) => {
     const cy = feet - BODY_H / 2;
@@ -58,21 +62,23 @@ function check(block: Block) {
     });
   };
   const onTop = (s: Surface, x: number) => x + HALF_W > s.x0 && x - HALF_W < s.x1;
-  const vx = P.runSpeed * DT;
+  const vx = speed * DT;
+  // the sled speeds up as it launches (Player.rampUp)
+  const launch = ramp ? Math.min(ramp.max, speed + ramp.by) : speed;
 
   // hold = frames the button stays down (Infinity = glide all the way); glide = held since before an edge it
-  // walked off; dj = [frame, hold]: the double jump's press, and its hold
-  const fly = (x: number, feet: number, vy: number, hold: number, glide = false, dj?: [number, number]): [number, number] | null => {
+  // walked off, or a ramp; dj = [frame, hold]: the double jump's press, and its hold; launched: off a ramp, with no jump to cut
+  const fly = (x: number, feet: number, vy: number, hold: number, glide = false, dj?: [number, number], launched = false, along = vx): [number, number] | null => {
     const touched = new Set<number>(), keep = () => touched.forEach(i => got.add(i));
     let from = 0;
     for (let f = 0; f < 600; f++) {
-      if (dj && f === dj[0]) { vy = P.airJumpVel; hold = dj[1]; from = f; glide = false; }
-      const held = glide || f - from < hold;
-      if (!glide && hold < Infinity && f - from >= hold && vy < P.jumpCutVel) vy = P.jumpCutVel;
-      vy = Math.min(vy + G * DT, P.maxFall);
-      if (held && vy > 0) vy = Math.min(vy, P.glideFallCap);
+      if (dj && f === dj[0]) { vy = airJumpVel; hold = dj[1]; from = f; glide = launched = false; }
+      const held = glide || (!launched && f - from < hold);
+      if (!glide && !launched && hold < Infinity && f - from >= hold && vy < P.jumpCutVel) vy = P.jumpCutVel;
+      vy = Math.min(vy + g * DT, P.maxFall);
+      if (glides && held && vy > 0) vy = Math.min(vy, P.glideFallCap);
       const prev = feet;
-      feet += vy * DT; x += vx;
+      feet += vy * DT; x += along;
       touch(touched, x, feet);
       if (vy >= 0) {
         const land = surfaces.find(s => prev <= s.top && feet >= s.top && onTop(s, x));
@@ -94,6 +100,22 @@ function check(block: Block) {
     scannedFrom.set(sid, x0);
     const s = surfaces[sid];
     for (let x = x0; x < Math.min(w + LEAD, until); x += vx) {
+      // riding onto a ramp, it rides up its face and launches off its lip: no walking on past one
+      const foot = s.top === GROUND_Y ? ramps.find(r => x >= r && x < r + RAMP.face) : undefined;
+      if (foot !== undefined) {
+        let rx = x;
+        for (; rx < foot + RAMP.face; rx += vx) touch(got, rx, GROUND_Y + 1 - rampRise(rx - foot));
+        const lip = GROUND_Y + 1 - rampRise(RAMP.face);
+        for (const glide of [false, true]) {
+          const r = fly(rx, lip, rampVy(launch), 0, glide, undefined, true, launch * DT);
+          if (r) queue.push(r);
+        }
+        for (const at of [8, 16, 24, 34]) for (const h2 of [1, 16, Infinity]) {
+          const r = fly(rx, lip, rampVy(launch), 0, false, [at, h2], true, launch * DT);
+          if (r) queue.push(r);
+        }
+        break;
+      }
       if (!onTop(s, x)) {
         for (const glide of [false, true]) {
           const r = fly(x, s.top, 0, 0, glide);
@@ -107,11 +129,11 @@ function check(block: Block) {
       }
       touch(got, x, s.top);
       for (const hold of HOLDS) {
-        const r = fly(x, s.top, P.jumpVel, hold);
+        const r = fly(x, s.top, jumpVel, hold);
         if (r && r[0] !== sid) queue.push(r);
       }
       for (const [h1, at, h2] of DOUBLES) {
-        const r = fly(x, s.top, P.jumpVel, h1, false, [at, h2]);
+        const r = fly(x, s.top, jumpVel, h1, false, [at, h2]);
         if (r && r[0] !== sid) queue.push(r);
       }
     }
@@ -154,7 +176,7 @@ function structure(block: Block, placedGoal: ItemId | undefined, maxPit: number)
   return problems;
 }
 
-const levelBlocks = (def: LevelDef): Block[] => (def.intro ? [def.intro, ...def.blocks] : def.blocks);
+const levelBlocks = (def: LevelDef): Block[] => [def.intro, ...def.blocks, def.chase?.halfway].filter(b => b !== undefined);
 
 function dashSpacing(def: LevelDef): string[] {
   const need = (approach: number) => DASH_APART + Math.ceil((approach * DASH.cooldownMs) / 1000 / TILE);
@@ -187,24 +209,29 @@ function dashSpacing(def: LevelDef): string[] {
 let bad = 0;
 for (const [id, def] of Object.entries(LEVELS)) {
   console.log(`- ${id} ${EN[def.name]}`);
-  const placedGoal = def.goal && !ITEMS[def.goal.item].carried ? def.goal.item : undefined;
+  const placedGoal = def.chase?.item ?? (def.goal && !ITEMS[def.goal.item].carried ? def.goal.item : undefined);
   const maxPit = def.verbs.dash ? MAX_PIT.dash : MAX_PIT.jump;
+  // a sled goes at any speed between these (a burst goes faster for a few s): what's in reach at both is in reach between
+  const speeds = def.sled ? [def.sled.start, def.sled.max] : [P.runSpeed];
   for (const block of levelBlocks(def)) {
     const problems = structure(block, placedGoal, maxPit);
+    if (block === def.intro) for (const p of parse(block).pickups) if (ITEMS[p.kind].lone) problems.push(`${p.kind} at col ${p.col}: a lone item never comes in the intro`);
     let line = `${block.name.padEnd(14)} tier ${block.tier}`;
-    const { kinds, total, missed, high, grounded } = check(block);
+    const runs = speeds.map(v => check(block, v, def.sled ? SLED_JUMP : RUN_JUMP, def.sled && { by: def.sled.ramp, max: def.sled.max }));
+    const { kinds, total, high, grounded } = runs[0];
+    const missed = runs.flatMap((r, i) => r.missed.map(f => ({ ...f, speed: speeds[i] })));
     if (total) line += `  ${String(total).padStart(2)} ${kinds.map(k => EN[total === 1 ? ITEMS[k].one : ITEMS[k].many]).join(', ')}`;
     const status = problems.length ? 'BAD SYMBOLS' : missed.length ? 'UNREACHABLE' : grounded.length ? 'ON THE GROUND' : 'ok';
     console.log(`${line}  ${status}`);
     for (const p of problems) console.log(`   ✗ ${p}`);
-    for (const f of missed) console.log(`   ✗ ${f.kind} at col ${f.col}, row ${f.row} can't be reached`);
+    for (const f of missed) console.log(`   ✗ ${f.kind} at col ${f.col}, row ${f.row} can't be reached${speeds.length > 1 ? ` at ${f.speed} px/s` : ''}`);
     for (const f of grounded) console.log(`   ✗ ${f.kind} at col ${f.col}, row ${f.row} can be collected without jumping`);
     for (const f of high) console.log(`   ! ${f.kind} at col ${f.col}, row ${f.row} sits under the HUD`);
     bad += problems.length + missed.length + grounded.length;
   }
   for (const p of dashSpacing(def)) { console.log(`   ✗ ${p}`); bad++; }
-  if (!def.goal === !def.bosses) {
-    console.log(`   ✗ a level needs a goal item or bosses (one of them)`);
+  if ([def.goal, def.bosses, def.chase].filter(Boolean).length !== 1) {
+    console.log(`   ✗ a level needs a goal item, bosses or a chase (one of them)`);
     bad++;
   }
 }

@@ -2,9 +2,9 @@ import { ascii, mix, paintAscii, seeThrough, type Img, type PixelFn } from './li
 import { asciiImage, image, sheet } from './lib/assets.ts';
 import { PAGE_IMAGES } from '../../src/assets/manifest.ts';
 import { RAINBOW, UI } from '../../src/ui/colors.ts';
-import { beside, noise } from './lib/shapes.ts';
+import { beside, noise, rell, segDist } from './lib/shapes.ts';
 import { RIVAL_IDS } from '../../src/rivals.ts';
-import { COCONUT, DUST, OUTLINE, PLUMAGE, rainbowAt, type Plumage } from './palette.ts';
+import { COCONUT, DUST, LIGHTS, OUTLINE, PLUMAGE, SNOW, rainbowAt, type Plumage } from './palette.ts';
 
 const FEATHER = { light: 0xf6f6f8, mid: 0xd4d5dc, edge: 0xa8aab6, tip: 0x80828f, shaft: 0x8c8c96, quill: 0x64646e, outline: 0x33333d };
 
@@ -38,7 +38,21 @@ const KEY = [
 ];
 const keyColors = (p: Plumage) => ({ L: p.light, B: p.body, s: p.shade, D: p.shade2, r: p.eye, w: 0xffffff, k: p.beak, K: p.beakDark });
 
+const GOLD = { lit: UI.gold, mid: 0xe8a83a, dark: 0xb07a28, glare: 0xfffbe0, cap: 0x9a7a3a, capLit: 0xc8a860 };
+/** a round golden bauble on a hook, lit from the top left */
+const bauble = (x: number, y: number) => {
+  const cx = 11.5, cy = 14.5, r = 9.6, px = x + 0.5, py = y + 0.5;
+  if ((y === 0 && (x === 11 || x === 12)) || (y >= 1 && y <= 2 && (x === 10 || x === 13))) return UI.dim;
+  if (y >= 3 && y <= 5 && x >= 9 && x <= 14) return y === 3 ? GOLD.capLit : GOLD.cap;
+  if (Math.hypot(px - cx, py - cy) > r) return null;
+  if (Math.hypot(px - (cx - 3.5), py - (cy - 3.5)) < 2.2) return GOLD.glare;
+  const k = (px - cx + (py - cy)) / r;
+  return k > 0.75 ? GOLD.dark : k > 0.2 ? GOLD.mid : GOLD.lit;
+};
+
 export function makeItems(out: Img[]): void {
+  // the Level adds its glints
+  image(out, 'item.bauble', 24, 26, bauble, OUTLINE);
   image(out, 'item.feather', 16, 16, feather, FEATHER.outline);
   asciiImage(out, 'item.berry', [
     '............',
@@ -164,6 +178,27 @@ const rainbowBeam = (frame: number): PixelFn => (x, y) => {
   return noise(x * 7 + frame * 13, y * 5 + frame * 29) > 0.9 && c.t < 0.8 ? 0xffffff : seeThrough(rainbowAcross(c.k), 0.95 * c.fade);
 };
 
+const GEM = { white: 0xffffff, light: 0xffc8dc, pink: 0xff7aa8 };
+/** frames of the gem's glow, a loop */
+const GEM_FRAMES = 12;
+const wave = (phase: number) => Math.sin(phase * Math.PI * 2);
+
+/** A spark on the cat's gem, 1 to 3 px: short below, to leave its eyes free. */
+const gemGlint = (_: unknown, i: number): PixelFn => (x, y) => {
+  const dx = x - 4, dy = y - 4, d = Math.abs(dx) + Math.abs(dy), reach = dy > 0 ? 1 : 2 + Math.round(wave(i / GEM_FRAMES));
+  if (!d) return GEM.white;
+  if ((dx && dy) || d > reach) return null;
+  return d === 1 ? GEM.light : seeThrough(GEM.pink, d === 2 ? 0.9 : 0.6);
+};
+/** Soft light from the gem, behind the cat: it breathes, and ripples outward. */
+const gemGlow = (_: unknown, i: number): PixelFn => (x, y) => {
+  const t = i / GEM_FRAMES, d = Math.hypot(x - 24, y - 24) / (20.5 + 2.5 * wave(t));
+  if (d >= 1) return null;
+  const light = (1 - d) ** 1.3 * (0.8 + 0.15 * wave(t)) * (1 + 0.35 * wave(t - d));
+  // in steps, as pixel art
+  return seeThrough(mix(GEM.light, GEM.pink, Math.min(1, d * 1.4)), Math.round(Math.min(0.95, light) * 20) / 20);
+};
+
 export function makeFx(out: Img[]): void {
   asciiImage(out, 'fx.spark', [
     '..w..',
@@ -187,15 +222,28 @@ export function makeFx(out: Img[]): void {
   sheet(out, 'fx.rainbow_blast', [0, 1, 2, 3, 4, 5].map(rainbowBlast));
   // white: tinted in the game
   asciiImage(out, 'fx.star', ['.......', '...w...', '..wWw..', '.wWWWw.', '..wWw..', '...w...', '.......'], { w: 0xc8c8c8, W: 0xffffff });
+  image(out, 'fx.stripe', 4, 2, () => 0xffffff);
   sheet(out, 'fx.rainbow_beam', [0, 1, 2].map(rainbowBeam));
   sheet(out, 'fx.lime_slash', [0, 1].map(limeSlash));
   sheet(out, 'fx.orb', [0, 1, 2, 3].map(orb), OUTLINE);
   // drawn additively
   image(out, 'fx.glow', GLOW_D, GLOW_D, glow);
-  image(out, 'fx.puff', 6, 6, (x, y) => {
+  const puff = (light: number, edge: number): PixelFn => (x, y) => {
     const d = Math.hypot(x - 2.5, y - 2.5);
-    return d > 2.9 ? null : d > 2 ? DUST.edge : DUST.light;
-  });
+    return d > 2.9 ? null : d > 2 ? edge : light;
+  };
+  image(out, 'fx.puff', 6, 6, puff(DUST.light, DUST.edge));
+  image(out, 'fx.snow_puff', 6, 6, puff(SNOW.lit, SNOW.mid));
+  // a clump of snow, lit from the top left
+  image(out, 'fx.snow_clump', 7, 7, (x, y) => (Math.hypot(x - 3, y - 3) > 2.6 ? null : x + y < 5 ? SNOW.lit : x + y > 7 ? SNOW.shade : SNOW.mid), OUTLINE);
+  sheet(out, 'fx.gem_glint', Array.from({ length: GEM_FRAMES }, gemGlint));
+  sheet(out, 'fx.gem_glow', Array.from({ length: GEM_FRAMES }, gemGlow));
+  sheet(out, 'fx.snow_bits', [
+    ['....', '.W..', '....', '....'],
+    ['....', '.WW.', '.Wm.', '....'],
+    ['....', '.WWm', '.Wms', '....'],
+    ['.WW.', 'WWWm', 'WWms', '.ms.'],
+  ].map(rows => ascii(rows, { W: SNOW.lit, m: SNOW.mid, s: SNOW.shade })));
 }
 
 export function makeHudIcons(out: Img[]): void {
@@ -261,4 +309,94 @@ export function makeHudIcons(out: Img[]): void {
     '....w......',
     '...........',
   ], pal, UI.panel);
+}
+
+/** Lit from the top left. */
+export function makeSongNotes(out: Img[]): void {
+  const WHITE = 0xffffff, DEEP = 0x2a1e50;
+  const RING_GOLD = { light: 0xfff4c0, base: UI.gold, dark: 0xc8902a }, GRAY = { light: 0xc8c2e0, base: 0x8a84a8, dark: 0x5a5478 };
+  const tone = (c: number) => ({ light: mix(c, WHITE, 0.55), base: c, dark: mix(c, DEEP, 0.45) });
+  // the lanes' blue and pink, missed, and gold for the one sung to the cat
+  const NOTES = [0x8ad8ff, 0xff8ab0, GRAY.base, UI.gold].map(tone);
+  /** -1 (shaded) to 1 (lit), across a round thing at (u, v) from its middle */
+  const lit = (u: number, v: number) => -(u + v) / Math.SQRT2;
+  const HEAD = { x: 6.5, y: 13.5, rx: 4.6, ry: 3.4, deg: -20 };
+  sheet(out, 'ui.note', NOTES.map(t => (x: number, y: number) => {
+    const px = x + 0.5, py = y + 0.5;
+    if (rell(px, py, HEAD.x, HEAD.y, HEAD.rx, HEAD.ry, HEAD.deg)) {
+      if (x === 4 && y === 12) return WHITE;
+      const l = lit((px - HEAD.x) / HEAD.rx, (py - HEAD.y) / HEAD.ry);
+      return l > 0.5 ? t.light : l < -0.45 ? t.dark : t.base;
+    }
+    if (x === 10 && y >= 3 && y <= 13) return t.base;
+    if (x === 11 && y >= 3 && y <= 12) return t.dark;
+    if (segDist(px, py, 12, 3.5, 14, 6.5) < 0.8 || segDist(px, py, 14, 6.5, 13.5, 10) < 0.7) return y < 6 ? t.light : t.base;
+    return null;
+  }), OUTLINE);
+  const MID = 13.5;
+  sheet(out, 'ui.note_ring', ['idle', 'sung', 'held', 'missed'].map(state => (x: number, y: number) => {
+    const d = Math.hypot(x + 0.5 - MID, y + 0.5 - MID), l = lit((x + 0.5 - MID) / d, (y + 0.5 - MID) / d), m = state === 'missed' ? GRAY : RING_GOLD;
+    if (d >= 9 && d < 11.5) {
+      if (state === 'sung') return d < 10.3 ? WHITE : RING_GOLD.light;
+      return d < 10.2 ? (l > 0.3 ? m.light : l < -0.5 ? m.dark : m.base) : l > 0 ? m.base : m.dark;
+    }
+    if (state === 'sung' && d < 9) return seeThrough(RING_GOLD.base, d < 6 ? 0.5 : 0.7);
+    if (state === 'held' && d < 9) return seeThrough(RING_GOLD.base, d < 6 ? 0.25 : 0.4);
+    // sung: four sparkles round it
+    const ax = Math.abs(x + 0.5 - MID), ay = Math.abs(y + 0.5 - MID);
+    if (state === 'sung' && ((ax < 1 && ay > 12.5) || (ay < 1 && ax > 12.5))) return WHITE;
+    return null;
+  }), OUTLINE);
+  // it tiles down, so no outline above or below
+  sheet(out, 'ui.note_tail', NOTES.slice(0, 3).map(t => (x: number) => [OUTLINE, t.light, t.base, t.base, t.base, t.dark, OUTLINE][x]));
+}
+
+/** ui.bauble's frame order is ANIMS' bauble_swing (the manifest). */
+export function makeChristmasBanner(out: Img[]): void {
+  // the firs' teal, brighter against the dark panel
+  const [r, b, o] = LIGHTS.lit;
+  asciiImage(out, 'ui.christmas_tree', [
+    '.......y.......',
+    '.....yyyyy.....',
+    '......yyY......',
+    '......ymY......',
+    '......lmm......',
+    '.....llrrd.....',
+    '....lllrrdd....',
+    '....ddddddd....',
+    '.....llmmd.....',
+    '.....llmmd.....',
+    '....lbbmmdd....',
+    '...llbbmmddd...',
+    '..lllllmooddd..',
+    '..ddddddooddd..',
+    '....lllmmdd....',
+    '....lllmmdd....',
+    '...llrrmmddd...',
+    '..lllrrmmbbdd..',
+    '.llllllmmbbddd.',
+    'lllloolmmdddddd',
+    'ddddooddddddddd',
+    '......tTT......',
+    '......tTT......',
+    '......tTT......',
+  ], { y: UI.gold, Y: 0xe0a83c, l: 0x5a9492, m: 0x3a6c74, d: 0x254a58, r, b, o, t: 0x8a5a3a, T: 0x6a4230 });
+  const still = [
+    '....s....',
+    '....s....',
+    '....s....',
+    '....h....',
+    '...h.h...',
+    '...YYY...',
+    '..rrrrr..',
+    '.rwrrrrd.',
+    '.rrrrrrd.',
+    '.rrrrrrd.',
+    '..rrrdd..',
+    '...ddd...',
+  ];
+  // swung: everything below the string's top two pixels one pixel to the side
+  const swung = (dx: number) => still.map((r, i) => (i < 2 ? r : dx < 0 ? r.slice(1) + '.' : '.' + r.slice(0, -1)));
+  const pal = { s: UI.dim, h: UI.dim, Y: UI.gold, r: UI.hp, w: 0xffffff, d: 0xa82840 };
+  sheet(out, 'ui.bauble', [swung(-1), still, swung(1)].map(rows => ascii(rows, pal)));
 }

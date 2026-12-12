@@ -1,33 +1,35 @@
 import Phaser from 'phaser';
-import { DASH, GAME_W, GAME_H, RETRY_DELAY, type ButtonId } from '../constants';
+import { DASH, GAME_W, GAME_H, RETRY_DELAY, WIDE, type ButtonId } from '../constants';
 import type Level from './Level';
 import { LevelEvent, until, type BannerEvent, type ClearEvent, type LevelHook, type LivesEvent, type PickupEvent, type SayEvent } from '../events';
 import { SpeechBubble } from '../ui/SpeechBubble';
-import { CHARACTERS, RUN_LINES } from '../story/characters';
+import { CHARACTERS, RUN_LINES, speaker } from '../story/characters';
 import type { BossState } from '../entities/BossFight';
+import { PlayerEvent } from '../entities/Player';
 import { ITEMS, textureOf } from '../items';
 import { label, type Label } from '../ui/text';
-import { LINE_H, textWidth } from '../ui/font';
+import { LINE_H, textWidth, wrapText } from '../ui/font';
 import { UI } from '../ui/colors';
-import { Button, onTap } from '../ui/Button';
-import { Slider } from '../ui/Slider';
+import { itemBanner } from '../ui/itemBanner';
+import { PauseMenu, freezeTime, pauseButton } from '../ui/PauseMenu';
 import { drawDashBar, tintDashLabel } from '../ui/dashBar';
 import { tex } from '../assets/keys';
 import { SCENES } from './keys';
-import { sfx } from '../audio/sfx';
-import { getVolume, isSoundMuted, setSoundMuted, setVolume, toggleMute } from '../audio/settings';
-import { canLock, enterLandscape } from '../orientation';
+import { isSoundMuted } from '../audio/settings';
 import { onPress, pressTo, swingOf, type Verbs } from '../controls';
-import { isTouchScreen } from '../device';
 import { t } from '../language';
 
 const fmt = (s: number) => s.toFixed(2);
 const CX = GAME_W / 2, CY = GAME_H / 2;
 const BANNER_Y = CY - 16;
+/** px the start screen's lines keep from the sides */
+const HELP_MARGIN = 8;
 const SLOT_PITCH = 19;
-const MENU_BUTTON_W = 84;
 const EMPTY_SLOT_ALPHA = 0.3;
-const KEY_TABLE = { y: CY + 62, gap: 7, between: 22 };
+/** the chase's meter, under the level's name */
+const CHASE = { w: 100, y: 20 };
+/** `kmh`: for each px/s; at its top speed the number flashes every `flashMs`, and for `boostMs` after a boost; `flowY`: the flow meter */
+const SPEEDO = { kmh: 0.2, segments: 12, w: 4, gap: 1, y: 20, flashMs: 120, boostMs: 360, flowY: 25 };
 /** over the banner and the speech bubble */
 const PAUSE_DEPTH = 110;
 type MoveBar = { label: Label; bar: Phaser.GameObjects.Graphics; x: number };
@@ -42,14 +44,13 @@ export default class HUD extends Phaser.Scene {
   private muteIcon!: Phaser.GameObjects.Image;
   private bossBar?: Phaser.GameObjects.Graphics;
   private bossLabel?: Label;
+  private chaseBar?: Phaser.GameObjects.Graphics;
+  private speedo?: { bar: Phaser.GameObjects.Graphics; kmh: Label; shown: number; boostUntil: number };
   private dash?: MoveBar;
   private cleave?: MoveBar;
   private prompt!: Label;
   private help: Label[] = [];
-  private pause!: Phaser.GameObjects.Container;
-  private soundBtn!: Button;
-  private volume!: Slider;
-  private shadeDown = false;
+  private pause!: PauseMenu;
 
   private bubble!: SpeechBubble;
   private saying?: Phaser.Time.TimerEvent;
@@ -61,13 +62,20 @@ export default class HUD extends Phaser.Scene {
   }
 
   create(): void {
-    this.hold(false);
-    this.shadeDown = false;
+    // laid out at the game's size: on a wide level's bigger canvas, drawn bigger
+    if (this.level.def.wide) this.cameras.main.setZoom(WIDE.canvas).setOrigin(0, 0);
+    // Phaser doesn't unpause the clock when the scene starts again
+    freezeTime(this, false);
     this.bossBar = this.bossLabel = this.cleave = this.saying = undefined; // this scene object is reused: last run's objects are gone
     this.bubble = new SpeechBubble(this);
     this.topBar();
     this.startPrompt();
-    this.pauseMenu();
+    const level = this.level;
+    this.pause = new PauseMenu(this, {
+      w: GAME_W, h: GAME_H, depth: PAUSE_DEPTH, button: this.pauseBtn, resume: () => level.resumeRun(), toTitle: () => level.quitToTitle(),
+      keys: this.moves().map((m): [string, string] => [m.name, m.key]),
+      onMute: () => this.muteIcon.setVisible(isSoundMuted()),
+    });
     this.bindKeys();
     this.listen();
   }
@@ -75,7 +83,9 @@ export default class HUD extends Phaser.Scene {
   override update(): void {
     const level = this.level;
     if (!level.over) this.timer.setText(fmt(level.elapsed));
+    if (level.chase) this.drawChase(level.chase.far);
     const now = level.time.now;
+    if (this.speedo) this.drawSpeed(level.birdRuns ? level.player.speed : 0, now);
     if (this.dash) {
       const charged = level.controls.rainbowCharged.has('dash');
       this.drawBar(this.dash, charged ? 0 : level.player.dashCooldown(level.clock), charged, now);
@@ -99,16 +109,15 @@ export default class HUD extends Phaser.Scene {
 
   private topBar(): void {
     const { def } = this.level;
-    this.pauseBtn = this.add.image(10, 10, tex('ui.pause')).setInteractive({
-      hitArea: new Phaser.Geom.Rectangle(-6, -6, 21, 21), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true,
-    });
-    onTap(this.pauseBtn, () => this.level.pauseRun());
+    this.pauseBtn = pauseButton(this, () => this.level.pauseRun());
     this.timer = label(this, 22, 7, fmt(0));
     this.hearts = Array.from({ length: def.lives ?? 0 }, (_, i) => this.add.image(10 + i * 12, 23, tex('ui.heart')));
     this.muteIcon = this.add.image(10 + this.hearts.length * 12 + (this.hearts.length ? 2 : 0), 23, tex('ui.mute')).setAlpha(0.8).setVisible(isSoundMuted());
     this.dash = def.verbs.dash ? this.moveBar(31, t('hud.dash')) : undefined;
 
     label(this, CX, 7, t(def.name), { origin: [0.5, 0], color: UI.dim });
+    this.chaseBar = def.chase && this.add.graphics();
+    this.speedo = def.sled && { bar: this.add.graphics(), kmh: label(this, GAME_W - 6, 7, '', { color: UI.gold, origin: [1, 0] }), shown: -1, boostUntil: 0 };
 
     this.goal = undefined;
     if (!def.goal) return;
@@ -125,19 +134,12 @@ export default class HUD extends Phaser.Scene {
 
   private say(e: SayEvent): void {
     this.saying?.remove();
-    void this.bubble.say(CHARACTERS[RUN_LINES[e.text]], t(e.text), e);
+    void this.bubble.say(speaker(RUN_LINES[e.text], this.level.def.portraits), t(e.text), e.at);
     this.saying = this.time.delayedCall(e.ms, () => this.bubble.hide());
   }
 
   private banner(e: BannerEvent): void {
-    const title = label(this, 0, -9, t(e.title), { origin: [0.5, 0.5], color: UI.gold });
-    const name = label(this, 7, 3, t(e.text), { origin: [0.5, 0.5] });
-    const icon = this.add.image(-Math.round(name.width / 2) - 3, 3, tex(e.icon), 0);
-    const w = Math.max(title.width, name.width + 14) + 16;
-    const panel = this.add.graphics().fillStyle(UI.panel, 0.92).fillRoundedRect(-w / 2, -17, w, 30, 4).lineStyle(1, UI.gold, 0.8).strokeRoundedRect(-w / 2 + 0.5, -16.5, w - 1, 29, 4);
-    const box = this.add.container(CX, BANNER_Y, [panel, title, icon, name]).setScale(0.6).setAlpha(0).setDepth(60);
-    this.tweens.add({ targets: box, scale: 1, alpha: 1, duration: 180, ease: 'Back.out' });
-    this.tweens.add({ targets: box, alpha: 0, delay: e.ms - 300, duration: 300, onComplete: () => box.destroy() });
+    itemBanner(this, CX, BANNER_Y, e, 60);
   }
 
   private showBoss(s: BossState | null): void {
@@ -152,6 +154,31 @@ export default class HUD extends Phaser.Scene {
       this.bossBar.fillStyle(UI.panel).fillRect(x0 + i * (pipW + gap) - 1, 28, pipW + 2, 5);
       this.bossBar.fillStyle(i < s.hp ? UI.hp : UI.trough).fillRect(x0 + i * (pipW + gap), 29, pipW, 3);
     }
+  }
+
+  /** Bobo's mark closes in on the cat's: `far` 0 caught up, 1 gone */
+  private drawChase(far: number): void {
+    const x0 = Math.round(CX - CHASE.w / 2), catX = x0 + CHASE.w, boboX = Math.round(catX - Math.min(1, far) * CHASE.w), y = CHASE.y;
+    const g = this.chaseBar!.clear();
+    g.fillStyle(UI.panel, 0.8).fillRect(x0 - 3, y - 2, CHASE.w + 6, 6);
+    g.fillStyle(UI.trough).fillRect(x0, y, CHASE.w, 2);
+    g.fillStyle(far > 0.75 ? UI.hp : UI.gold).fillRect(boboX, y, catX - boboX, 2);
+    g.fillStyle(CHARACTERS.bird.color).fillRect(boboX - 1, y - 1, 3, 4);
+    g.fillStyle(CHARACTERS.cat.color).fillRect(catX - 1, y - 1, 3, 4);
+  }
+
+  private drawSpeed(speed: number, now: number): void {
+    const s = this.level.def.sled!, o = this.speedo!, { segments: n, w, gap, y } = SPEEDO;
+    const kmh = Math.round(speed * SPEEDO.kmh);
+    if (kmh !== o.shown) { o.kmh.setText(t('hud.speed', { n: kmh })); o.shown = kmh; }
+    o.kmh.setTint((speed >= s.max || now < o.boostUntil) && Math.floor(now / SPEEDO.flashMs) % 2 ? UI.text : UI.gold);
+    const width = n * (w + gap) - gap, x0 = GAME_W - 6 - width, part = (v: number) => (n * (v - s.start)) / (s.max - s.start);
+    const lit = speed ? Math.max(1, Math.round(part(speed))) : 0, cruise = Math.round(part(s.cruise));
+    const g = o.bar.clear().fillStyle(UI.panel, 0.8).fillRect(x0 - 3, y - 2, width + 6, SPEEDO.flowY - y + 6);
+    for (let i = 0; i < n; i++) g.fillStyle(i >= lit ? UI.trough : i >= cruise ? UI.hp : UI.gold).fillRect(x0 + i * (w + gap), y, w, 2);
+    const level = this.level, flash = level.player.bursting(level.clock) && Math.floor(now / SPEEDO.flashMs) % 2;
+    g.fillStyle(UI.trough).fillRect(x0, SPEEDO.flowY, width, 2);
+    g.fillStyle(flash ? UI.text : UI.flow).fillRect(x0, SPEEDO.flowY, Math.round(width * level.flow), 2);
   }
 
   private showLives({ lives }: LivesEvent): void {
@@ -183,15 +210,18 @@ export default class HUD extends Phaser.Scene {
     // above the upper touch buttons (y 140+), even with all four moves listed
     this.prompt = label(this, CX, CY - 42, pressTo('run'), { scale: 2, origin: 0.5 });
     this.tweens.add({ targets: this.prompt, alpha: 0.4, duration: 500, yoyo: true, repeat: -1 });
-    const help = ({ verb, name, key }: Move) => (verb === 'jump' ? t('hud.help.jump', { key })
+    const sled = !!this.level.def.sled;
+    const help = ({ verb, name, key }: Move) => (verb === 'jump' ? t(sled ? 'hud.help.sled' : 'hud.help.jump', { key })
       : verb === 'slide' ? t('hud.help.slide', { key })
       : verb === 'dash' ? t('hud.help.dash', { key, s: DASH.cooldownMs / 1000 })
       : t('hud.help.attack', { key, move: name }));
     const lines: [string, number][] = [
-      [goal ? t('hud.collect', { count: goal.count, items: t(goal.count === 1 ? ITEMS[goal.item].one : ITEMS[goal.item].many) }) : t('hud.beat'), UI.text],
+      [this.level.def.chase ? t('hud.chase') : goal ? t('hud.collect', { count: goal.count, items: t(goal.count === 1 ? ITEMS[goal.item].one : ITEMS[goal.item].many) }) : t('hud.beat'), UI.text],
       ...this.moves().map((m): [string, number] => (teach === m.verb ? [t('hud.newMove', { help: help(m) }), UI.gold] : [help(m), UI.dim])),
     ];
-    this.help = lines.map(([text, color], i) => label(this, CX, CY - 22 + i * LINE_H, text, { origin: 0.5, color }));
+    if (teach === 'boink') lines.push([t('hud.newMove', { help: t('hud.help.boink') }), UI.gold]);
+    const wrapped = lines.flatMap(([text, color]) => wrapText(text, GAME_W - 2 * HELP_MARGIN).map((line): [string, number] => [line, color]));
+    this.help = wrapped.map(([text, color], i) => label(this, CX, CY - 22 + i * LINE_H, text, { origin: 0.5, color }));
   }
 
   private showPrompt(on: boolean): void {
@@ -199,88 +229,11 @@ export default class HUD extends Phaser.Scene {
     for (const h of this.help) h.setVisible(on && !this.level.started);
   }
 
-  private pauseMenu(): void {
-    const level = this.level;
-    const shade = this.add.rectangle(0, 0, GAME_W, GAME_H, UI.panel, 0.55).setOrigin(0).setInteractive();
-    // only a full click: the release of the one that opened the menu lands here too
-    shade.on(Phaser.Input.Events.POINTER_DOWN, () => { this.shadeDown = true; });
-    shade.on(Phaser.Input.Events.POINTER_UP, () => { if (this.shadeDown) level.resumeRun(); this.shadeDown = false; });
-
-    this.soundBtn = new Button(this, CX - 50, CY + 42, '', () => this.switchSound(), { minWidth: MENU_BUTTON_W });
-    this.showMute();
-
-    const pct = label(this, CX + 56, CY + 14, '', { origin: [0, 0.5] });
-    const showPct = (v: number) => pct.setText(`${Math.round(v * 100)}%`);
-    this.volume = new Slider(this, CX - 34, CY + 14, 80, getVolume(), (v, done) => {
-      setVolume(v, done);
-      showPct(v);
-      if (isSoundMuted()) { setSoundMuted(false); this.showMute(); }
-      if (done) sfx.click();
-    });
-    showPct(this.volume.value);
-
-    this.pause = this.add.container(0, 0, [
-      shade,
-      label(this, CX, CY - 36, t('pause.title'), { scale: 3, origin: 0.5 }),
-      label(this, CX, CY - 12, pressTo('continue'), { origin: 0.5, color: UI.dim }),
-      label(this, CX - 42, CY + 14, t('pause.volume'), { origin: [1, 0.5] }),
-      this.volume,
-      pct,
-      this.soundBtn,
-      new Button(this, CX + 50, CY + 42, t('pause.toTitle'), () => level.quitToTitle(), { minWidth: MENU_BUTTON_W }),
-    ]).setVisible(false).setDepth(PAUSE_DEPTH);
-    if (canLock()) this.fullscreenButton();
-    if (!isTouchScreen()) this.keyTable();
-  }
-
-  private keyTable(): void {
-    const moves = this.moves().map((m): [string, string] => [m.name, m.key]);
-    const menu: [string, string][] = [[t('pause.keys.pause'), t('key.pause')], [t('pause.keys.sound'), t('key.sound')], [t('pause.volume'), t('key.volume')]];
-    const widest = (rows: [string, string][], i: 0 | 1) => Math.max(...rows.map(r => textWidth(r[i])));
-    const width = (rows: [string, string][]) => widest(rows, 0) + KEY_TABLE.gap + widest(rows, 1);
-    let x = Math.round(CX - (width(moves) + KEY_TABLE.between + width(menu)) / 2);
-    for (const rows of [moves, menu]) {
-      const keysX = x + widest(rows, 0) + KEY_TABLE.gap;
-      rows.forEach(([action, keys], i) => this.pause.add([
-        label(this, x, KEY_TABLE.y + i * LINE_H, action, { color: UI.dim }),
-        label(this, keysX, KEY_TABLE.y + i * LINE_H, keys),
-      ]));
-      x += width(rows) + KEY_TABLE.between;
-    }
-  }
-
-  private fullscreenButton(): void {
-    const btn = new Button(this, CX, CY + 66, t('pause.fullscreen'), () => void enterLandscape(), { minWidth: MENU_BUTTON_W });
-    this.pause.add(btn);
-    const show = () => btn.setVisible(!document.fullscreenElement);
-    show();
-    document.addEventListener('fullscreenchange', show);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.removeEventListener('fullscreenchange', show));
-  }
-
-  private hold(on: boolean): void {
-    this.time.paused = on;   // Phaser doesn't reset it when the scene starts again
-    if (on) this.tweens.pauseAll(); else this.tweens.resumeAll();
-  }
-
-  private switchSound(): void {
-    toggleMute();
-    this.showMute();
-  }
-
-  private showMute(): void {
-    this.soundBtn.setText(isSoundMuted() ? t('pause.soundOff') : t('pause.soundOn'));
-    this.muteIcon.setVisible(isSoundMuted());
-  }
-
   private bindKeys(): void {
     const level = this.level;
     const togglePause = () => (level.scene.isPaused() ? level.resumeRun() : level.pauseRun());
     onPress(this, ['P', 'ESC'], togglePause);
     onPress(this, ['SPACE', 'ENTER'], () => level.resumeRun());
-    onPress(this, ['M'], () => this.switchSound());
-    onPress(this, ['LEFT'], () => { if (level.scene.isPaused()) this.volume.set(this.volume.value - 0.1, true); }, { repeat: true });
-    onPress(this, ['RIGHT'], () => { if (level.scene.isPaused()) this.volume.set(this.volume.value + 0.1, true); }, { repeat: true });
   }
 
   // Level's emitter outlives its restarts: unhook on its shutdown
@@ -296,10 +249,11 @@ export default class HUD extends Phaser.Scene {
       [LevelEvent.Banner, (e: BannerEvent) => this.banner(e)],
       [LevelEvent.Go, () => this.showPrompt(false)],
       [LevelEvent.Ready, () => this.showPrompt(true)],
-      [LevelEvent.Pause, () => { this.shadeDown = false; this.pause.setVisible(true); this.pauseBtn.setVisible(false); this.hold(true); }],
-      [LevelEvent.Resume, () => { this.pause.setVisible(false); this.pauseBtn.setVisible(true); this.hold(false); }],
+      [LevelEvent.Pause, () => this.pause.show(true)],
+      [LevelEvent.Resume, () => this.pause.show(false)],
     ];
     until(level, level.events, hooks);
+    until(this, level.player, [[PlayerEvent.Boost, () => { if (this.speedo) this.speedo.boostUntil = level.time.now + SPEEDO.boostMs; }]]);
     level.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scene.stop());
   }
 
@@ -334,7 +288,7 @@ export default class HUD extends Phaser.Scene {
 
   private showFail(): void {
     this.timer.setText(fmt(this.level.elapsed));
-    this.panel(t('panel.fail'), t('panel.tryAgain'), 'restart');
+    this.panel(this.level.def.chase ? t('panel.escaped') : t('panel.fail'), t('panel.tryAgain'), 'restart');
   }
 
   private panel(title: string, line: string, then: 'continue' | 'restart'): void {

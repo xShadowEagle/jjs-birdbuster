@@ -1,8 +1,10 @@
-import { ascii, type Img, type PixelFn } from './lib/pixels.ts';
+import { ascii, at, stack, type Img, type PixelFn } from './lib/pixels.ts';
 import { bayer, ell, fluffy, noise, segDist, turned } from './lib/shapes.ts';
 import { asciiImage, image, sheet } from './lib/assets.ts';
-import { CAT_COLORS, JJ, OUTLINE, PLUMAGE, type Plumage } from './palette.ts';
+import { CAT_COLORS, DUSK, DUSK_SNOW, FIR, JJ, LIGHTS, OUTLINE, PLUMAGE, SNOW, snowed, type Plumage } from './palette.ts';
 import { UI } from '../../src/ui/colors.ts';
+import { catTree } from './cattree.ts';
+import { RAMP, rampRise } from '../../src/constants.ts';
 import { RIVAL_IDS } from '../../src/rivals.ts';
 import type { Emote } from '../../src/story/cutscene.ts';
 
@@ -22,10 +24,6 @@ const LOCK = [
 ];
 const lockColors = (p: Plumage) => ({ S: 0xd8dee8, s: 0x8a94a6, L: p.light, B: p.body, D: p.shade2, k: OUTLINE });
 const PAPER = { w: UI.text, s: 0xe0d4b4, S: 0xcfc09a, k: 0x7a6a5a };
-
-/** Layers: the first one with a color at (x, y) wins. */
-const stack = (...fs: PixelFn[]): PixelFn => (x, y) => { for (const f of fs) { const c = f(x, y); if (c !== null) return c; } return null; };
-const at = (fn: PixelFn, dx: number, dy: number): PixelFn => (x, y) => fn(x - dx, y - dy);
 
 function cake(frame: number, bitten = false): PixelFn {
   const K = { plate: 0xe8e8f0, plateDark: 0xb8b8c8, ribbonLight: 0x5ac8bc, cream: 0xfff4e0, wick: 0x3a2a2a, flame: 0xffd35a, flameTip: 0xff8a3c, glow: 0xfff4c0, sponge: 0xf6d8a0 };
@@ -153,7 +151,82 @@ function nest(): PixelFn {
   };
 }
 
+// its trunk runs to the bottom: the cutscenes stand it behind the ground
+const FIR_W = 80, FIR_H = 145, FIR_CX = (FIR_W - 1) / 2, FIR_CROWN = 6, FIR_TIERS = 9;
+const fir = (): PixelFn => {
+  const trunkTop = FIR_H - 11, th = (trunkTop - FIR_CROWN) / FIR_TIERS;
+  const boughs: PixelFn = (x, y) => {
+    const d = x - FIR_CX;
+    if (y >= trunkTop) return Math.abs(d) <= 3 ? (d < -1 ? FIR.trunkLit : FIR.trunk) : null;
+    if (y < FIR_CROWN) return Math.abs(d) < 0.6 ? FIR.dark : null;
+    const yy = y - FIR_CROWN, within = (yy % th) / th;
+    const half = (yy / (trunkTop - FIR_CROWN)) * (FIR_CX - 1) * (0.5 + 0.5 * within) + 0.8;
+    if (Math.abs(d) > half) return null;
+    if (within > 0.82 && Math.abs(d) > half * 0.35) return FIR.dark;
+    if (noise(x * 3 + 5, y * 2) > 0.92) return FIR.dark;
+    return d > half * 0.2 ? FIR.dark : d > -half * 0.25 ? FIR.mid : FIR.light;
+  };
+  return snowed((x, y) => {
+    const c = boughs(x, y);
+    if (c === null || y <= FIR_CROWN + 6 || y >= trunkTop - 4) return c;
+    // the string of lights, swagging across the boughs
+    for (let k = 0; k < 4; k++) {
+      const y0 = FIR_CROWN + 16 + k * 28, sag = 5 * Math.sin(((x - FIR_CX) / 30 + 0.5) * Math.PI);
+      const off = y - (y0 + (x - FIR_CX) * 0.35 + sag);
+      if (Math.abs(off) < 0.6) return LIGHTS.wire;
+      if ((x + k * 3) % 7 === 0 && off > 0.4 && off < 2.4) return LIGHTS.unlit[(x + k) % 3];
+    }
+    return c;
+  }, 3);
+};
+/** Pressed into the ground's snow: its top 3 rows. */
+const PRINT = { pad: DUSK[4], toe: DUSK_SNOW.shade };
+const pawPrints = (): PixelFn => (x, y) => {
+  const u = x % 16;
+  for (const [u0, dy] of [[1, 0], [8, 1]]) {
+    // toes over a pad, squashed by the view
+    if (y === dy && (u === u0 || u === u0 + 2 || u === u0 + 4)) return PRINT.toe;
+    if (y === dy + 1 && u >= u0 + 1 && u <= u0 + 3) return PRINT.pad;
+  }
+  return null;
+};
+const SLED = { runner: 0xd8283a, runnerDark: 0x9a1828, wood: 0xc8783a, woodLit: 0xe8a05a, woodDark: 0x8a4a22 };
+const sled = (): PixelFn => (x, y) => {
+  const S = SLED;
+  if (y === 7 && x >= 2 && x <= 27) return S.runner;
+  if ((x === 28 && y === 6) || (x === 29 && (y === 5 || y === 4)) || (x === 28 && y === 3)) return x === 28 && y === 3 ? S.runnerDark : S.runner;
+  if (x === 1 && y === 6) return S.runner;
+  if ((y === 5 || y === 6) && (x === 6 || x === 7 || x === 20 || x === 21)) return S.runnerDark;
+  if (y >= 2 && y <= 4 && x >= 2 && x <= 26) {
+    if (x % 6 === 1) return S.woodDark;
+    return y === 2 ? S.woodLit : y === 4 ? S.woodDark : S.wood;
+  }
+  return null;
+};
+const KICKER = { ...SNOW, ice: 0xc8f0ff, iceDeep: 0x8ed0f0, glint: 0xffffff };
+// centered on the sprite's x: the face's foot is its column 1
+const RAMP_W = 2 * (RAMP.foot + 1), RAMP_H = 28;
+const RAMP_BACK = [25.5, 25, 24, 22.5, 20.5, 18, 15, 11.5, 8, 4.5, 2];
+const ramp = (): PixelFn => (x, y) => {
+  const K = KICKER, u = x - 1, v = RAMP_H - 1 - y;
+  const t = u <= RAMP.face ? rampRise(u) : (RAMP_BACK[u - RAMP.face - 1] ?? 0) + (noise(u, 3) - 0.5) * 1.2;
+  const lump = v < 2 && noise(Math.floor(x / 3), 1) > 0.6;
+  if (u < 0 || (v >= t && !lump)) return null;
+  if (u <= RAMP.face && v >= t - 3) return v >= t - 1 ? ((u * 5) % 11 === 0 ? K.glint : K.ice) : v >= t - 2 ? K.iceDeep : K.lit;
+  if (v >= t - 1) return K.lit;
+  // packed in bands, following the slope
+  if ((v + Math.floor(u * 0.45)) % 7 === 0) return K.shade;
+  const depth = (t - v) / Math.max(1, t);
+  if (depth > 0.55 && bayer(x, y) < depth - 0.4) return K.shade;
+  return u > RAMP.face && bayer(x, y) < 0.5 ? K.shade : K.mid;
+};
+
 export function makeProps(out: Img[]): void {
+  image(out, 'prop.sled', 32, 9, sled(), OUTLINE);
+  image(out, 'prop.ramp', RAMP_W, RAMP_H, ramp(), OUTLINE);
+  image(out, 'prop.fir', FIR_W, FIR_H, fir(), OUTLINE);
+  image(out, 'prop.paw_prints', 120, 3, pawPrints());
+  sheet(out, 'prop.cat_tree', [0, 1, 2].map(catTree));
   sheet(out, 'prop.cake', [cake(0), cake(1), cake(0, true), cake(1, true)], OUTLINE);
   image(out, 'prop.nest', 90, 28, nest(), OUTLINE);
   asciiImage(out, 'prop.cat_feather', [

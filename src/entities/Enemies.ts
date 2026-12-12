@@ -9,6 +9,7 @@ import Kaktu, { KaktuBig, KaktuShooter } from './enemies/Kaktu';
 import Archid, { ArchidSwinger } from './enemies/Archid';
 import Fae, { FaeThrower } from './enemies/Fae';
 import { Wall, Web } from './enemies/Barrier';
+import { FloSnowman, Ramp, Snowball, Snowman } from './enemies/Snow';
 import type { BlockSymbol } from '../track/symbols';
 import { overlaps, type Box } from '../geom';
 
@@ -26,6 +27,10 @@ export const ENEMY_SYMBOLS = {
   E: FaeThrower,
   '|': Web,
   '#': Wall,
+  s: Snowman,
+  S: Snowball,
+  H: FloSnowman,
+  '/': Ramp,
 } satisfies Partial<Record<BlockSymbol, Spawn>>;
 export type EnemySymbol = keyof typeof ENEMY_SYMBOLS;
 export const isEnemySymbol = (ch: string): ch is EnemySymbol => Object.prototype.hasOwnProperty.call(ENEMY_SYMBOLS, ch);
@@ -40,7 +45,8 @@ export const stepped = (scene: Phaser.Scene): number => scene.physics.world.step
 export default class Enemies {
   private readonly list: Enemy[] = [];
 
-  constructor(private readonly scene: Phaser.Scene, private readonly arena: Omit<Arena, 'cameraRight' | 'add'>) {}
+  /** `viewW`: px of the world on screen */
+  constructor(private readonly scene: Phaser.Scene, private readonly arena: Omit<Arena, 'cameraRight' | 'add'>, private readonly viewW = GAME_W) {}
 
   onSpawn?: (enemy: Enemy) => void;
 
@@ -51,7 +57,7 @@ export default class Enemies {
   }
 
   private arenaAt(camLeft: number): Arena {
-    return { ...this.arena, cameraRight: camLeft + GAME_W, add: e => this.add(e) };
+    return { ...this.arena, cameraRight: camLeft + this.viewW, add: e => this.add(e) };
   }
 
   add(enemy: Enemy): void {

@@ -2,6 +2,8 @@ export const GAME_W = 400;
 export const GAME_H = 225;
 export const TILE = 16;
 export const GROUND_Y = GAME_H - 33;
+/** A wide level's canvas and HUD are `canvas` times the game's size, its world `world` times: it shows `canvas / world` as much of it, every pixel whole. */
+export const WIDE = { canvas: 3, world: 2 };
 export const BIRD_SCREEN_X = GAME_W * 0.3;
 
 export const SLIDE_HEADROOM = 22;
@@ -12,8 +14,8 @@ export const BUBBLE = { w: BUBBLE_W, pad: BUBBLE_PAD, portrait: BUBBLE_PORTRAIT,
 export const GRAVITY = 900;
 
 export const DEPTH = {
-  backdrop: -10, decor: -1, ground: 0, plank: 1, veil: 2, pickup: 5, glow: 6, carried: 7, enemy: 8, barrier: 9, dust: 9,
-  player: 10, branch: 11, ceiling: 11.5, fx: 12, sparks: 15, controls: 100, controlIcons: 101,
+  backdrop: -10, decor: -1, ground: 0, ice: 0.5, plank: 1, veil: 2, pickup: 5, glow: 6, carried: 7, enemy: 8, barrier: 9, dust: 9,
+  player: 10, drift: 10.5, branch: 11, ceiling: 11.5, fx: 12, sparks: 15, controls: 100, controlIcons: 101,
 };
 
 export const DROP_BEHIND = 64;
@@ -32,11 +34,11 @@ export const MAX_FRAME_MS = 100;
 export const frameDt = (delta: number): number => Math.min(delta, MAX_FRAME_MS) / 1000;
 
 // The block checker simulates with these; the reach rules at the top of track/meadow.ts follow from them.
+export const RUN_JUMP = { gravity: GRAVITY, jumpVel: -320, airJumpVel: -280, glides: true };
+export const SLED_JUMP: typeof RUN_JUMP = { gravity: 1200, jumpVel: -365, airJumpVel: -350, glides: false };
 export const PLAYER = {
   runSpeed: 145,
-  jumpVel: -320,
   jumpCutVel: -120,
-  airJumpVel: -280,
   glideFallCap: 40,
   maxFall: 600,
   coyoteMs: 100,
@@ -48,6 +50,34 @@ export const PLAYER = {
 };
 
 export const BIRD_BOX = { w: 14, h: 30, slideW: 18, slideH: 12 };
+
+export const RAMP = {
+  /** px its foot is behind its middle */
+  foot: 33,
+  /** px its face is long, and high at its lip */
+  face: 54,
+  top: 26,
+  /** px/s up off its lip: at a standstill, and more for each px/s along */
+  lift: 260,
+  perSpeed: 0.7,
+};
+/** px a ramp's face stands high, `u` px along it from its foot */
+export const rampRise = (u: number): number => 1 + (RAMP.top - 1) * (Math.max(0, u) / RAMP.face) ** 1.8;
+export const rampVy = (speed: number): number => -(RAMP.lift + RAMP.perSpeed * speed);
+/** px above the ground the cat lies on its tree, in the bed on top */
+export const CAT_TREE_TOP = 84;
+/** Where one stands on the cat tree's boards (cattree.ts), going up: px right of its middle, px above the ground. */
+export const CAT_TREE_STEPS: readonly (readonly [number, number])[] = [[26, 22], [22, 42], [15, 61]];
+/** px the bird stands above its feet on a sled */
+export const SLED_RISE = 5;
+/** A sled's bounce off a snowman's head or a snowball. */
+export const BOINK = {
+  vel: -420,
+  /** px under its top the feet may have been a frame before: a snowman's head, down to its scarf */
+  deep: 8,
+  /** px past either side that still count */
+  beside: 4,
+};
 
 export const PICKUP_GRACE = { x: 5, y: 7 };
 

@@ -69,8 +69,8 @@ export default abstract class Enemy extends Phaser.GameObjects.Sprite {
     }
     const g = this.pips;
     if (!g) return;
-    const w = 5, gap = 1, x0 = Math.round(this.x - (this.maxHp * (w + gap) - gap) / 2), y = Math.round(this.y - this.height / 2 - 4);
-    g.clear();
+    const w = 5, gap = 1, x0 = -Math.round((this.maxHp * (w + gap) - gap) / 2), y = Math.round(-this.height / 2 - 4);
+    g.setPosition(this.x, this.y).clear();
     for (let i = 0; i < this.maxHp; i++) {
       g.fillStyle(UI.panel).fillRect(x0 + i * (w + gap) - 1, y - 1, w + 2, 4);
       g.fillStyle(i < this.hp ? UI.hp : UI.trough).fillRect(x0 + i * (w + gap), y, w, 2);

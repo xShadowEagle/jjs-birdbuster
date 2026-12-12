@@ -14,10 +14,14 @@ export const CHARACTERS = {
 } satisfies Record<string, Character>;
 
 export type CharacterId = keyof typeof CHARACTERS;
+export type Portraits = Partial<Record<CharacterId, ImageKey>>;
+
+export const speaker = (who: CharacterId, portraits?: Portraits): Character => ({ ...CHARACTERS[who], portrait: portraits?.[who] ?? CHARACTERS[who].portrait });
 
 export const RUN_LINES = {
   'boss.huh': 'jj', 'boss.notWorking': 'jj', 'boss.catsFly': 'jj', 'boss.orb.smell': 'jj',
   'boss.cat.quip': 'cat', 'boss.cat.take': 'cat', 'boss.lime.giveBack': 'lime', 'boss.lime.myEgg': 'lime',
+  'chase.forgot': 'flo', 'chase.trampoline': 'flo', 'chase.crashed': 'flo',
 } satisfies Partial<Record<TextKey, CharacterId>>;
 
 export type RunLine = keyof typeof RUN_LINES;

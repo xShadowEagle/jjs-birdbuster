@@ -1,6 +1,6 @@
-import { mix, seeThrough, type Img, type PixelFn, type Px } from './lib/pixels.ts';
+import { mix, seeThrough, type Img, type PixelFn, type Pixels, type Px } from './lib/pixels.ts';
 import { asciiImage, image, pixelsOf, sheet } from './lib/assets.ts';
-import { DUST, OUTLINE } from './palette.ts';
+import { DUSK, DUSK_SNOW, DUST, FIR, OUTLINE, SNOW, snowed } from './palette.ts';
 import { bayer, ell, fluffy, noise, rell, segDist } from './lib/shapes.ts';
 import { BRICK, DIG_FLOOR, GAME_H, GAME_W, GROUND_Y } from '../../src/constants.ts';
 import { BIOMES } from '../../src/world/biomes.ts';
@@ -13,6 +13,9 @@ const SWAMP = { mossHi: 0xb5c40c, moss: 0x88aa0b, mossMid: 0x6e921a, mossDark: 0
 const JUNGLE = { leafDark: 0x314c1a, leaf: 0x518314, leafHi: 0x71b224, leafTop: 0xa4d64a, earth: 0xa3482c, earthHi: 0xc7651a, earthDark: 0x713423, deep: 0x472a20, pebble: 0xdb894f, petal: 0xee4a2a, petalHi: 0xff8a4a, core: 0xffd84a };
 const WOODS = { leafDark: 0x3a3208, leaf: 0x5e5810, leafHi: 0x857d16, leafTop: 0xb4a830, stem: 0x4a4410, stemHi: 0x76701c, petal: 0xf6a8c8, petalDark: 0xe0709a, flowerCore: 0xffe08a };
 const TOWER = { ledgeHi: 0xbdbd94, ledge: 0x94946a, ledgeDark: 0x83754e, brick: 0x4a4a6a, brickHi: 0x6a6a8a, brickDark: 0x34365c, mortar: 0x20204a, moss: 0x4a6a6a, edge: 0x2a2a44 };
+const WARM = [0xffd35a, 0xffa04a, 0xff6a5a], ICE = [0xe8faff, 0xa8e0f8, 0x78b8e8, 0x5a98d0];
+const ROCK = { lit: 0x6a6488, dark: 0x4a4466 }, GIFT = { tag: 0xf4ecd8, tagShade: 0xd8d0c0, tagMark: 0xd8283a };
+const NIGHT = [0x0e0b22, 0x16122e, 0x221c44, 0x2e2858, DUSK[2]], STAR_GOLD = { white: 0xffffff, cream: 0xfff2c8, gold: 0xffd35a, dim: 0x8e7a6a };
 
 const speck = (x: number, y: number, salt: number) => noise((x >> 1) + salt * 97, y >> 1);
 const deeper = (x: number, y: number, from: number, to: number) => y >= to || (y > from && bayer(x, y) < (y - from) / (to - from));
@@ -29,6 +32,9 @@ export function makeBiomes(out: Img[]): void {
   tower(out);
   nest(out);
   sunset(out);
+  snowLayers(out);
+  snowDecor(out);
+  snowSky(out);
   stomp(out);
 }
 
@@ -533,6 +539,171 @@ function sunset(out: Img[]): void {
     const past = d - R - 2, reach = 30;
     if (past < reach && bayer(x, y) < (1 - past / reach) ** 2 * 0.6) return rim;
     return skyAt(x, y);
+  });
+}
+
+function snowLayers(out: Img[]): void {
+  const lum = (c: number) => (0.299 * ((c >> 16) & 255) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255)) / 255;
+  const dusk = (c: number) => DUSK[Math.min(DUSK.length - 1, Math.floor(lum(c) * DUSK.length * 1.15))];
+  /** recolored, with snow on top where it's open: `depth` px, on about `amount` (0 to 1) of the spots; `open`: it goes on above its top row, its flat fill there cleared, column by column, so the sky shows above it, and with `firs` the canopy under it cut into fir tips */
+  const snowy = (from: ImageKey, depth: number, amount: number, open?: 'flat' | 'firs'): Pixels => {
+    const { w, h, px: raw } = pixelsOf(out, from), src = { px: [...raw] };
+    if (open) for (let x = 0; x < w; x++) {
+      let y = 0;
+      while (y < h && raw[y * w + x] === raw[0]) src.px[y++ * w + x] = null;
+      // every 12 px or so
+      const tip = open === 'firs' ? 2 * Math.abs(((x + Math.floor(noise(Math.floor(x / 12), 9) * 6)) % 12) - 6) : 0;
+      for (let k = 0; k < tip && y + k < h; k++) src.px[(y + k) * w + x] = null;
+    }
+    const px = src.px.map(c => (c === null ? null : dusk(c)));
+    for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) {
+      if (src.px[y * w + x] === null || (y > 0 ? src.px[(y - 1) * w + x] !== null : open)) continue;
+      if (noise(x * 3 + 1, y * 5 + 2) > amount) continue;
+      const d = depth > 1 ? depth - (noise(x + 7, 3) > 0.6 ? 1 : 0) : depth;
+      for (let k = 0; k < d && y + k < h && src.px[(y + k) * w + x] !== null; k++) px[(y + k) * w + x] = k === d - 1 && d > 1 ? DUSK_SNOW.shade : DUSK_SNOW.lit;
+    }
+    return { w, h, px };
+  };
+  /** one in about `every` of the dark spots high in the trees gets a warm light with a dim ring */
+  const lights = ({ w, h, px }: Pixels, every: number): Pixels => {
+    const lit = [...px];
+    let n = 0;
+    for (let y = 2; y < h - 40; y++) for (let x = 2; x < w - 2; x++) {
+      const c = px[y * w + x];
+      if (c === null || lum(c) > 0.3 || noise(x * 13 + 5, y * 7 + 11) < 1 - 1 / every) continue;
+      const warm = WARM[n++ % WARM.length];
+      lit[y * w + x] = warm;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const i = (y + dy) * w + x + dx, under = px[i];
+        if (under !== null) lit[i] = mix(under, warm, 0.45);
+      }
+    }
+    return { w, h, px: lit };
+  };
+  const put = (key: ImageKey, { w, h, px }: Pixels) => image(out, key, w, h, (x, y) => px[y * w + x]);
+  // their tops show when the game is played upright
+  put('world.snow.back', snowy('world.woods.back', 1, 0.5, 'firs'));
+  put('world.snow.mid', lights(snowy('world.woods.mid', 2, 0.85, 'flat'), 450));
+  put('world.snow.ground', snowy('world.woods.ground', 4, 1));
+  put('world.snow.plank', snowy('world.woods.plank', 2, 1));
+  // tiles in a row: ice lies on the ground's snow, a drift heaps up on it
+  image(out, 'world.snow.ice', 16, 4, (x, y) => (y === 0 && (x === 3 || x === 11 || x === 12) ? 0xffffff : ICE[y]));
+  // in lumps, a few glinting
+  image(out, 'world.snow.drift', 16, 12, (x, y) => {
+    const lift = Math.sin((Math.PI * (x + 0.5)) / 16) * 2.5 + (noise(x >> 1, 7) - 0.5) * 2.4, top = 12 - Math.round(7 + lift);
+    if (y < top) return null;
+    if (y - top < 2) return noise(x, y + 30) > 0.8 ? 0xffffff : DUSK_SNOW.lit;
+    return noise(x * 5 + 3, y * 7) > 0.85 ? DUSK[4] : DUSK_SNOW.shade;
+  });
+}
+
+function snowDecor(out: Img[]): void {
+  /** tiers of boughs, about one every 14 px, drooping at their tips; lit from the left */
+  const fir = (w: number, h: number): PixelFn => (x, y) => {
+    const cx = (w - 1) / 2, trunkH = Math.max(3, Math.round(h / 14)), trunk = h - trunkH;
+    if (y >= trunk) return Math.abs(x - cx) <= Math.max(1, w / 20) ? FIR.trunk : null;
+    const tiers = Math.max(3, Math.round(h / 14)), th = trunk / tiers, within = (y % th) / th;
+    const half = (y / trunk) * (cx - 0.5) * (0.5 + 0.5 * within) + 0.6, d = x - cx;
+    if (Math.abs(d) > half) return null;
+    // the boughs' undersides, a shade darker, and a few gaps in the needles
+    if (within > 0.8 && Math.abs(d) > half * 0.4) return FIR.dark;
+    if (noise(x * 3 + 5, y * 2) > 0.93) return FIR.dark;
+    return d > half * 0.15 ? FIR.dark : FIR.light;
+  };
+  const mound = (w: number, h: number): PixelFn => (x, y) => {
+    const px = x + 0.5, py = y + 0.5, cx = w / 2, rx = cx - 1;
+    if (ell(px, py, cx - 6, h - 3, 4, 3.4)) return px < cx - 6 ? ROCK.lit : ROCK.dark;
+    if (!ell(px, py, cx, h, rx, h - 1)) return null;
+    return noise(x * 5 + 1, y * 3) > 0.9 ? SNOW.deep : (px - cx) / rx > 0.35 ? SNOW.shade : SNOW.mid;
+  };
+  interface Wrap { paper: number; lid: number; side: number; ribbon: number; ribbonDark: number; print: number; motif: 'dots' | 'flakes' | 'stars'; tag?: boolean }
+  const GIFT_W = 30, GIFT_H = 27, GIFT_CX = 15;
+  const present = (p: Wrap): PixelFn => (x, y) => {
+    const px = x + 0.5, py = y + 0.5, CX = GIFT_CX, W = GIFT_W;
+    if (y <= 7) {
+      if (Math.abs(px - CX) < 1.6 && py > 3 && py < 6.5) return p.ribbonDark;
+      for (const side of [-1, 1]) {
+        const lx = CX + side * 4.2;
+        if (Math.hypot((px - lx) / 1.3, py - 3.3) >= 2.6) continue;
+        // its fold toward the knot, a shade darker
+        const fold = Math.hypot((px - (lx - side * 1)) / 1.3, py - 3.6) < 1.1;
+        return fold || px > CX + 5 ? p.ribbonDark : p.ribbon;
+      }
+      if (segDist(px, py, CX - 1, 6, CX - 5, 8.6) < 0.7 || segDist(px, py, CX + 1, 6, CX + 5, 8.6) < 0.7) return p.ribbon;
+      if (y < 6) return null;
+    }
+    // the lid, a px wider than the box
+    if (y >= 6 && y <= 9) {
+      if (x < 1 || x > W - 2) return null;
+      if (y <= 7 && x >= 2 && x <= 9 && noise(x, 3) > 0.2) return y === 6 ? SNOW.lit : SNOW.mid;
+      if (Math.abs(px - CX) < 1.6) return y === 9 ? p.ribbonDark : px > CX ? p.ribbonDark : p.ribbon;
+      if (y === 9) return p.side;
+      return x > W - 6 ? p.side : p.lid;
+    }
+    if (x < 2 || x > W - 3) return null;
+    const snowTop = GIFT_H - 5 + Math.round((noise(x >> 1, 11) - 0.5) * 2);
+    if (y >= snowTop) return y === snowTop ? SNOW.lit : noise(x * 3, y * 7) > 0.8 ? SNOW.shade : SNOW.mid;
+    if (p.tag && x >= 20 && x <= 25 && y >= 11 && y <= 15) return x === 20 || y === 11 ? GIFT.tagShade : y === 13 && x >= 22 && x <= 24 ? GIFT.tagMark : GIFT.tag;
+    if (p.tag && segDist(px, py, CX + 2, 9.5, 21, 11) < 0.5) return GIFT.tagShade;
+    if (Math.abs(px - CX) < 1.6) return px > CX ? p.ribbonDark : p.ribbon;
+    if (y === 15 || y === 16) return y === 16 ? p.ribbonDark : p.ribbon;
+    const side = x > W - 7, u = x - 2, v = y - 10;
+    const printed = p.motif === 'dots' ? (u % 5 === 2 && v % 5 === 1) || (u % 5 === 0 && v % 5 === 3)
+      : p.motif === 'flakes' ? (() => { const a = (u + 6) % 7, b = (v + (Math.floor(u / 7) % 2) * 3) % 6; return (a === 3 && b >= 1 && b <= 3) || (b === 2 && a >= 2 && a <= 4); })()
+      : (() => { const a = (u + 4) % 8, b = (v + (Math.floor(u / 8) % 2) * 4) % 8; return (a === 3 && b >= 2 && b <= 4) || (b === 3 && a >= 2 && a <= 4); })();
+    if (printed) return side ? p.side : p.print;
+    return side ? p.side : p.paper;
+  };
+  image(out, 'world.snow.fir_small', 41, 70, snowed(fir(41, 70), 2), OUTLINE);
+  image(out, 'world.snow.fir', 65, 120, snowed(fir(65, 120), 3), OUTLINE);
+  image(out, 'world.snow.mound', 26, 11, snowed(mound(26, 11), 2), OUTLINE);
+  image(out, 'world.snow.mound_big', 40, 16, snowed(mound(40, 16), 2), OUTLINE);
+  image(out, 'world.snow.present_red', GIFT_W, GIFT_H, present({ paper: 0xd8283a, lid: 0xe84a5a, side: 0x9a1828, ribbon: 0xffd35a, ribbonDark: 0xc8902a, print: 0xffd35a, motif: 'dots' }), OUTLINE);
+  image(out, 'world.snow.present_green', GIFT_W, GIFT_H, present({ paper: 0x2a8a4a, lid: 0x3aa05a, side: 0x1a5a32, ribbon: 0xe8303a, ribbonDark: 0x9a1828, print: 0xf4f8ff, motif: 'flakes', tag: true }), OUTLINE);
+  image(out, 'world.snow.present_blue', GIFT_W, GIFT_H, present({ paper: 0x2a3a8a, lid: 0x3a4aa8, side: 0x1a2460, ribbon: 0xf4f8ff, ribbonDark: 0xa8b0d8, print: 0xffd35a, motif: 'stars' }), OUTLINE);
+}
+
+function snowSky(out: Img[]): void {
+  // wider than any screen, so one star at a time
+  const SKY = { w: 800, h: 400 }, TAU = 2 * Math.PI;
+  // its rows 60 to 180 show above the trees in the wide chase
+  const STAR = { x: 470, y: 120, up: 12, down: 22, side: 13, diag: 5 };
+  const BRIGHT: [number, number, number][] = [[90, 96, 0xffc870], [210, 146, 0xa8d8ff], [330, 100, 0xfff8e0], [620, 138, 0xffc870], [720, 100, 0xa8d8ff], [560, 160, 0xfff8e0], [30, 150, 0xa8d8ff]];
+  /** `lift`: bands lighter */
+  const night = (x: number, y: number, lift = 0) => {
+    const v = (y / SKY.h) * (NIGHT.length - 1) + lift;
+    return NIGHT[Math.min(NIGHT.length - 1, Math.floor(v) + (v % 1 > bayer(x, y) ? 1 : 0))];
+  };
+  image(out, 'world.snow.sky', SKY.w, SKY.h, (x, y) => {
+    const dx = x - STAR.x, dy = y - STAR.y, ax = Math.abs(dx), ay = Math.abs(dy), along = Math.max(ax, ay);
+    if (ax + ay <= 2) return STAR_GOLD.white;
+    if (ax + ay <= 3) return STAR_GOLD.cream;
+    // straight rays 3 px wide near the middle
+    const axis = dx === 0 || dy === 0, onRay = axis || ax === ay || ((ax <= 1 || ay <= 1) && along <= 5);
+    const reach = ax <= 1 ? (dy < 0 ? STAR.up : STAR.down) : ay <= 1 ? STAR.side : ax === ay ? STAR.diag : 0;
+    if (onRay && along <= reach) {
+      const k = along / reach;
+      if (k < 0.3) return axis ? STAR_GOLD.white : STAR_GOLD.cream;
+      if (k < 0.65) return axis || ax === ay ? STAR_GOLD.cream : STAR_GOLD.gold;
+      return bayer(x, y) < 1.5 - k ? STAR_GOLD.gold : STAR_GOLD.dim;
+    }
+    const glow = Math.hypot(dx, dy * 1.1);
+    if (glow < 20 && bayer(x, y) < ((20 - glow) / 20) ** 1.6 * 0.85) return glow < 8 ? 0x9a8a8a : 0x4e4270;
+    for (const [bx, by, c] of BRIGHT) {
+      const off = Math.abs(x - bx) + Math.abs(y - by);
+      if (off === 0) return 0xffffff;
+      if (off === 1) return c;
+    }
+    // the Milky Way: an arc of glow in clumps, thick with faint stars, a lane of dust along it
+    const mid = 128 - 30 * Math.sin(TAU * (x - 120) / SKY.w), half = 20 + 6 * Math.sin(TAU * x / 400 + 1), v = Math.abs(y + 0.5 - mid) / half;
+    const n = noise(x * 7 + 3, y * 11 + 5), dense = 1 - y / 520;
+    if (v >= 1) return n > 1 - 0.006 * dense ? 0xfff8e0 : n > 1 - 0.014 * dense ? 0x9a92d0 : night(x, y);
+    const clump = 0.55 + 0.25 * Math.sin(TAU * x / 100 + Math.sin(TAU * x / 400) * 2) + 0.35 * noise(x >> 3, (y >> 3) + 50);
+    const laneY = mid + 2 + 4 * Math.sin(TAU * x / 200), laneW = 1.5 + 1.5 * Math.sin(TAU * x / 160 + 0.4) + noise(x >> 2, 77);
+    const lane = Math.sin(TAU * x / 400 + 0.7) > -0.3 && Math.abs(y + 0.5 - laneY) < laneW && bayer(x, y) < 0.5;
+    const faint = noise(x * 5 + 1, y * 3 + 7);
+    if (!lane && faint > 0.94 - (1 - v) * clump * 0.06) return faint > 0.988 ? 0xfff8e0 : faint > 0.965 ? 0xb8b0e8 : 0x6e66a8;
+    return night(x, y, (1 - v) ** 0.8 * 1.6 * clump * (lane ? 0.4 : 1));
   });
 }
 

@@ -4,7 +4,10 @@ import { CUTSCENES } from './cutscenes';
 import { FLOW, type FlowEntry } from './flow';
 
 const musicOf = (entry: FlowEntry | undefined): MusicKey =>
-  (!entry || entry.kind === 'credits' ? 'title' : entry.kind === 'level' ? LEVELS[entry.id].music : CUTSCENES[entry.id].music ?? 'cutscene');
+  // a song level makes its own music
+  (!entry || entry.kind === 'credits' || entry.kind === 'song' ? 'title'
+    : entry.kind === 'level' ? LEVELS[entry.id].music
+    : CUTSCENES[entry.id].music ?? 'cutscene');
 
 export const musicAt = (index: number): MusicKey => musicOf(FLOW[index]);
 

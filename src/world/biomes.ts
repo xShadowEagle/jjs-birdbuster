@@ -14,11 +14,17 @@ export interface Biome {
   ground: ImageKey;
   groundOverhang?: number;
   plank: ImageKey;
+  /** '-' in blocks: ice on the ground, a tile per column */
+  ice?: ImageKey;
+  /** '^' in blocks: a deep drift of snow on the ground, a tile per column */
+  drift?: ImageKey;
   /** 'f' in blocks picks from `small`, 'b' from `large` */
   decor: { small: ImageKey[]; large: ImageKey[] };
   /** '~' in blocks: `tile` repeated down from the top of the screen, `end` at the bottom */
   lowBranch?: { tile: ImageKey; end: ImageKey };
   dark?: { color: number; alpha: number };
+  /** snow falls in front and behind, and the bird kicks up snow, not dust */
+  snowy?: boolean;
   ceiling?: ImageKey;
 }
 
@@ -109,6 +115,24 @@ const DEFS = {
       { key: 'world.nest.glow', factor: 0 },
       { key: 'world.nest.mountains', factor: 0.2 },
     ],
+  },
+  snow: {
+    sky: 0x0e0b22,
+    layers: [
+      { key: 'world.snow.sky', factor: 0.02 },
+      { key: 'world.snow.back', factor: 0.1 },
+      { key: 'world.snow.mid', factor: 0.4 },
+    ],
+    ground: 'world.snow.ground',
+    plank: 'world.snow.plank',
+    ice: 'world.snow.ice',
+    drift: 'world.snow.drift',
+    snowy: true,
+    decor: {
+      small: ['world.snow.mound', 'world.snow.fir_small', 'world.snow.present_red', 'world.snow.mound', 'world.snow.fir_small', 'world.snow.present_green',
+        'world.snow.mound', 'world.snow.fir_small', 'world.snow.present_blue'],
+      large: ['world.snow.fir', 'world.snow.mound_big'],
+    },
   },
   sunset: {
     sky: 0xffa080,

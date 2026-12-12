@@ -24,6 +24,8 @@ export interface SymbolRule {
   platform?: boolean;
   needsJump?: boolean;
   onGround?: boolean;
+  /** the bird rides up its face and launches off its lip (`rampVy`) */
+  ramp?: boolean;
 }
 
 /** Widest pit ('_') in tiles: a jump's, jump + dash's, and a dash pit's (only a dash from its edge, 5.6 tiles, gets over). */
@@ -64,6 +66,13 @@ export const SYMBOLS = {
   E: { what: 'fae that throws: stops, flashes and throws a spark at the bird, then floats on', rows: [2, 2], dashOnly: true, approach: 55 },
   '|': { what: 'web: a veil of silk from the top of the screen to the ground; cleave or dash through', rows: [1, 1] },
   '#': { what: 'wall: cracked bricks from the top of the screen to the ground; only the dash breaks it', rows: [1, 1], dashOnly: true },
+  s: { what: 'snowman: stands in the way, no attack breaks it: jump over it, or land on its head to bounce off', rows: [1, 1], onGround: true },
+  S: { what: 'snowball: rolls at the bird along the ground as it comes near: jump over it, or land on it to bounce off', rows: [1, 1], onGround: true },
+  H: { what: 'snowman Flo hides in: like any other, but he talks, and bouncing off him bursts the sled', rows: [1, 1], onGround: true },
+  O: { what: 'bauble the cat dropped: it bursts the sled', pickup: 'bauble' },
+  '/': { what: 'ramp: the bird rides up its face and launches off its lip, the higher the faster it goes', rows: [1, 1], onGround: true, ramp: true },
+  '-': { what: 'ice on the ground (the biome sets its look, `ice`): a sled speeds up on it', rows: [1, 1], onGround: true },
+  '^': { what: 'a deep drift of snow on the ground (the biome sets its look, `drift`): a sled slows down in it, unless it jumps over', rows: [1, 1], onGround: true },
 } satisfies Record<string, SymbolRule>;
 
 export type BlockSymbol = keyof typeof SYMBOLS;
