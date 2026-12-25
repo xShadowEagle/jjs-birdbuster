@@ -1,6 +1,6 @@
 # Node.js / Package Hygiene
 
-The usual npm attack is a fresh malicious version plus an install script, caught by someone running `npm install` in that window. Our exposure is small: 16 JS packages plus prebuilt binaries per platform (Rolldown, Lightning CSS, TypeScript). Only the optional fsevents (macOS) has an install script, and `.npmrc` keeps it off. Keep it that way. A new runtime dependency, one that ships in the build, also needs its license and credits (docs/recipes.md, section Credits).
+The usual npm attack is a fresh malicious version plus an install script, caught by someone running `npm install` in that window. Our exposure is small: 16 JS packages plus prebuilt binaries per platform (Rolldown, Lightning CSS, TypeScript, a Windows helper of Vite's). Only the optional fsevents (macOS) has an install script, and `.npmrc` keeps it off. Keep it that way. A new runtime dependency, one that ships in the build, also needs its license and credits (docs/recipes.md, section Credits).
 
 ## Project Settings
 | Key                   | Why                                                                                                                                   |
